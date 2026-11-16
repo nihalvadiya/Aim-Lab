@@ -4,13 +4,13 @@ Maps every numbered section, sub-point, metric, stage, screen, test and feature 
 
 Status legend: `todo` = not started, `done` = implemented, `verified` = implemented and covered by a passing test/verification.
 
-Current evaluation at milestone: **Milestone 0 (Phase 0) — complete; gate passed, no BLOCKER.md required.** Waiting on user "continue" for Milestone 1 (PART B 16 step 1).
+Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, strict TS, CI). Waiting on user "continue" for Milestone 2 (`core/sensitivity.ts` + tests, which also delivers the A.3 independent audit).
 
 ## A. PART A process gates (these gate the build; not files in the app)
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| A.1.1 | PROMPT.md unchanged, read-only, SHA-256 stored; hash recomputed before every milestone | `docs/PROMPT.md`, `docs/PROMPT.sha256`, check step in milestone reports | done |
+| A.1.1 | PROMPT.md unchanged, read-only, SHA-256 stored; hash recomputed before every milestone | `docs/PROMPT.md`, `docs/PROMPT.sha256`, automated as blocking test `tests/tooling/prompt-integrity.test.ts` (hash + read-only) run in CI | verified |
 | A.1.2 | New knowledge only in VERIFICATION_REPORT / CHANGELOG / verified data; additive | `docs/VERIFICATION_REPORT.md`, `docs/CHANGELOG.md`, `data/verified/*.json` (14 JSON files + 15-constants) | done |
 | A.1.3 | This trace; re-read full prompt each milestone; zero unmapped items | `docs/REQUIREMENTS_TRACE.md` (this file) | done |
 | A.1.4 | Ambiguities → conservative reading, recorded in CHANGELOG, no user questions | `docs/CHANGELOG.md` | done |
@@ -48,13 +48,13 @@ Current evaluation at milestone: **Milestone 0 (Phase 0) — complete; gate pass
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B2 | Electron + flags behind setting; TS strict/no-any; React for UI chrome only; training viewport not React | repo setup, `src/*` | todo |
-| B2 | Three.js WebGL2, desynchronized, instanced, zero allocations in frame/input loops | `src/render/*`, zero-alloc test (B15) | todo |
-| B2 | pointer lock unadjustedMovement:true; blocking warning + Windows checklist if unsupported (+E8 promise/permission handling) | `src/input/*`, E8 | todo |
+| B2 | Electron + flags behind setting; TS strict/no-any; React for UI chrome only; training viewport not React | repo scaffold: `package.json` (electron 45.3.3 pinned, smoke-launched OK), `tsconfig.*.json` (strict + noUncheckedIndexedAccess), `eslint.config.mjs` (`no-explicit-any` error), `src/main`, `src/preload`, `src/renderer` | done |
+| B2 | Three.js WebGL2, desynchronized, instanced, zero allocations in frame/input loops | `three@0.187.0` pinned; `src/render/*` at Milestone 3/5, zero-alloc test (B15) | todo |
+| B2 | pointer lock unadjustedMovement:true; blocking warning + Windows checklist if unsupported (+E8 promise/permission handling) | permission handler scaffolded in `src/main/index.ts` (pointerLock only); full input pipeline at Milestone 3 | partial → todo |
 | B2 | Web Worker for telemetry/stats/persistence; render never waits | `src/worker/*` | todo |
-| B2 | better-sqlite3 storage, export CSV/JSON, local-only | `src/main/store.ts` | todo |
+| B2 | better-sqlite3 storage, export CSV/JSON, local-only | `better-sqlite3@13.2.0` pinned (not exercised until Milestone 6/11); `src/main/store.ts` | todo |
 | B2 | stats validated vs SciPy goldens | stats tests | todo |
-| B2 | LLM: Anthropic API, key in keychain (E17 cost controls), Sonnet default / Opus option, tool calling, JSON-schema output | `src/analyst/*` | todo |
+| B2 | LLM: Anthropic API, key in keychain (E17 cost controls), Sonnet default / Opus option, tool calling, JSON-schema-constrained output; corrected IDs per Phase 0 item 13 (`claude-sonnet-5-5` default / `claude-opus-5-5` verdict) | `@anthropic-ai/sdk@1.9.0` pinned; `src/analyst/*` at Milestone 10 | todo |
 | B2 | offline rules-based analyst, same schema | `src/analyst/offline.ts` | todo |
 
 ## B.4 PART B 2.1–2.2 — three loops, latency
@@ -179,7 +179,7 @@ Current evaluation at milestone: **Milestone 0 (Phase 0) — complete; gate pass
 
 | M# | Content | Status |
 |---|---|---|
-| 1 | repo, tooling, strict TS, CI with blocking tests | todo |
+| 1 | repo, tooling, strict TS, CI with blocking tests | verified — git repo, pinned deps, strict tsconfigs, eslint no-any, vitest 4.1.12, `.github/workflows/ci.yml` (lint+typecheck+test+build, windows-latest, node 22); blocking tests live: prompt integrity (A.1.1), version pins (A.2 item 14); `electron-vite build` emits all three bundles; electron binary smoke-launched |
 | 2 | core/sensitivity.ts + tests | todo |
 | 3 | raw input + three loops + latency HUD | todo |
 | 4 | Stage 0 calibration | todo |

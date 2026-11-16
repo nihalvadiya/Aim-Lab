@@ -18,3 +18,15 @@ Additive log. Every ambiguity resolution, every change of a starting default val
 - **Gate decision: PASSED.** No verified fact contradicts core math; `docs/BLOCKER.md` not created. All `corrected` values carried into data files; all `unresolved` values to be surfaced as flags in the UI.
 - Phase 0 run itself satisfies the A.3 prerequisite for item 1–3 sanity; the full A.3 independent audit (10,000 randomized cases + edge cases) is scheduled with Milestone 2 (core math module).
 - SHA-256 check on `docs/PROMPT.md` at gate: `B208DF91F5469F68C01F145980E0CF5D30F42C8CC56CD6E12BA32CC3D9B9DC8A` — unchanged from `docs/PROMPT.sha256`.
+
+## 2026-11-17 — Milestone 1 complete
+
+- **Delivered:** git repo; `package.json`; strict `tsconfig.node.json` / `tsconfig.web.json` (strict, noUncheckedIndexedAccess, noImplicitOverride, noFallthroughCasesInSwitch); eslint flat config with `@typescript-eslint/no-explicit-any: error` (PART B 2 "no any"); `vitest.config.ts`; `electron.vite.config.ts` (main/preload/renderer); minimal runnable stubs (`src/main/index.ts` incl. the E8 pointer-lock permission handler granting for own window only, `src/preload`, react renderer shell with the B10.3 colour tokens as CSS variables); `.github/workflows/ci.yml` — windows-latest, node 22: `lint → typecheck → test → build`.
+- **Blocking tests live now** (19 passing): prompt integrity = A.1.1 as a CI test (SHA-256 match + read-only attribute), version pins = A.2 item 14 as a CI test (verified latest + recorded deviations + compatible tooling pins). Math goldens etc. follow with their milestones per PART B 16.
+- **Gate run local results: lint OK, typecheck OK, 19/19 tests pass, `electron-vite build` bundles main (1.02 kB) / preload (0.16 kB) / renderer artifacts, electron 45.3.3 binary smoke-launched and killed cleanly.**
+- **Recorded version decisions (A.1.4 conservative readings, all in the version-pins test):**
+  - `typescript@5.9.3` — newest of the 5.x line; npm latest is TS 7.0.2 (the new native line); staying on 5.x until typescript-eslint ecosystem compatibility is proven.
+  - `vitest@4.1.12` — npm latest (5.1.0) requires node ≥22.12; this machine runs node v20.20.2 and E19 requires the suite to run at every milestone remainder; CI (node 22) can adopt vitest 5 later.
+  - `eslint@9.39.5` — npm latest is 10.15.0; pinned typescript-eslint 8.73.0 supports ^8.57 || ^9. npm itself notes 9.39.5 is EOL; revisit with the typescript-eslint upgrade as one unit.
+- **Environment facts recorded:** local node is v20.20.2 — npm warns EBADENGINE for electron/@electron/get/better-sqlite3/@electron/rebuild (all declare node ≥22.12). Install completes; electron's postinstall binary download had to be completed manually (`node node_modules/electron/install.js`). CI uses node 22 to satisfy engines. better-sqlite3 is not exercised before its milestone, so the node-20/22 native gap stays on record until then.
+- SHA-256 check on `docs/PROMPT.md`: PASS (`B208DF91…D9B9DC8A`, unchanged).
