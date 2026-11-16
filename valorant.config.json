@@ -1,0 +1,7 @@
+{
+  "_comment": "Constants verified in docs/VERIFICATION_REPORT.md (Phase 0, retrieved 2026-11-17, Valorant patch 13.10). The sensitivity field precision is community-verified at 3 decimals: show the one-time 'confirm in your client' note (PART B 1.5). Sensor model is intentionally absent: it is 'unconfirmed' and no logic may branch on it (PART B 1.2).",
+  "yaw": { "degreesPerCount": 0.07, "status": "community-verified" },
+  "fov": { "horizontalDeg16x9": 103, "status": "verified" },
+  "sensField": { "decimals": 3, "min": 0.001, "max": 10, "status": "community-verified; confirm in client" },
+  "hardware": { "ipsMax": 220, "ipsGuardFraction": 0.8 }
+}

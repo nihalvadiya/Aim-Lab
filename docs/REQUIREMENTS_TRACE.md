@@ -4,7 +4,7 @@ Maps every numbered section, sub-point, metric, stage, screen, test and feature 
 
 Status legend: `todo` = not started, `done` = implemented, `verified` = implemented and covered by a passing test/verification.
 
-Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, strict TS, CI). Waiting on user "continue" for Milestone 2 (`core/sensitivity.ts` + tests, which also delivers the A.3 independent audit).
+Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity.ts` + unit/property tests + A.3 independent audit). Waiting on user "continue" for Milestone 3 (raw input + three loops + latency HUD).
 
 ## A. PART A process gates (these gate the build; not files in the app)
 
@@ -16,7 +16,7 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 | A.1.4 | Ambiguities → conservative reading, recorded in CHANGELOG, no user questions | `docs/CHANGELOG.md` | done |
 | A.2 | Phase 0 verification, all 15 items, report + data/verified verdicts; gate before app code; 30-day data-age refresh | `docs/VERIFICATION_REPORT.md` (all 15 verdicted, gate decision recorded), `data/verified/*.json`; item 11 runtime measurement unresolved→Stage 0 run; 30-day refresh ships as app code (Milestone 6) | done |
 | A.2 gate | BLOCKER.md only if items 1–3 contradict core math | `docs/BLOCKER.md` — not needed unless triggered | (not triggered) |
-| A.3 | Independent audit re-implementation, 10,000 randomized cases + edge cases, ≤1e-9 relative error | `tests/audit/*.ts`, `tests/audit/audit.report.md` | todo |
+| A.3 | Independent audit re-implementation, 10,000 randomized cases + edge cases, ≤1e-9 relative error | `tests/audit/fixedpoint.ts` (BigInt fixed-point 1e18-scale, tan/atan via continued fractions), `tests/audit/audit.test.ts` (10,000-case sweep + A.3 edge cases, 120s budget), generated `tests/audit/audit.report.md` (states max observed error: 5.503e-14 overall) | verified |
 | A.4 | Precedence: A > C (named items) > B | enforced throughout | verified |
 
 ## B.1 PART B section 0 — role, mission, non-negotiables
@@ -24,7 +24,7 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
 | B0.1 | Non-neg 1: deterministic math never by LLM | `src/analyst/*`, LLM contract tests (B15) | todo |
-| B0.2 | Non-neg 2: exact sens math + rounding error reported | `core/sensitivity.ts`, `roundToValorantPrecision`, verdict UI | todo |
+| B0.2 | Non-neg 2: exact sens math + rounding error reported | `core/sensitivity.ts`, `roundToValorantPrecision` (Milestone 2, verified); verdict UI later | partial |
 | B0.3 | Non-neg 3: latency discipline (three loops) | `src/rt/*` (planned) | todo |
 | B0.4 | Non-neg 4: cosmetics never change physics + test | `skins/*`, physics-isolation test | todo |
 | B0.5 | Non-neg 5: provenance fields (source/patch/verifiedAt, unverified) | `data/verified/*`, provenance types | todo |
@@ -34,14 +34,14 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B1.1 | yaw 0.07°/count, formulas (cm/360, sens-from-cm, eDPI, deg/count), golden 800×0.35=46.65 | `core/sensitivity.ts` + goldens test; `data/verified/` | todo |
+| B1.1 | yaw 0.07°/count, formulas (cm/360, sens-from-cm, eDPI, deg/count), golden 800×0.35=46.65 | `core/sensitivity.ts` + goldens test (Milestone 2); `data/verified/` | verified |
 | B1.1 (E2) | FOV 103° h@16:9; vFOV derivation; aspect-ratio behaviour (E9) | `core/fov.ts` (planned); Phase 0 item 3 | todo |
 | B1.1+E2 | two multipliers: ADS mult + Scoped mult (both in Recommendation) | `core/scoping.ts`, `Recommendation` type | todo |
 | B1.2 | DeathAdder Essential facts + conflict handling (sensor unknown, DPI 200–6400, 220 IPS warning) | setup screen, sensor-guard, hardware profile | todo |
 | B1.3 | weapon seed data with conflicts to resolve at build time | `data/verified/weapons.json` (Phase 0 item 7) | todo |
 | B1.4 | enemy highlight colours, approximate defaults flagged, calibration tool | colour calibration tool (10.3/12.6) | todo |
 | B1.5 | ScopeModel A/B(+E3 Model C), Scope Calibration Wizard, blocked scoped recommendations | `core/scoping.ts`, wizard screen | todo |
-| B1.5 | sens field precision assumption (3 decimals, from `valorant.config.json`, confirm note) | `core/sensitivity.ts`, config file, setup note | todo |
+| B1.5 | sens field precision assumption (3 decimals, from `valorant.config.json`, confirm note) | `valorant.config.json` + `core/sensitivity.ts` (SENS_DECIMALS), spec asserts constants | partial (setup-screen note later) |
 | B1.5 | parametric `hitboxes.json` + Angular Size Reference tool | `hitboxes.json`, tool screen | todo |
 
 ## B.3 PART B 2 — tech stack & architecture
@@ -81,11 +81,11 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B4.1 | cmPer360, sensFromCm, edpi, degPerCount | `core/sensitivity.ts` + tests | todo |
-| B4.2 | roundToValorantPrecision returns all fields (E5 both limits) | + tests (E5 worked example) | todo |
-| B4.3 | bestDpiForTarget: enumerate DPI 200–6400, rank post-rounding error first, then higher-sens, then common DPI (+E5) | + tests | todo |
-| B4.4 | angleToPixels / pixelToAngle (verified FOV model), scopedDegPerCount(model) | + tests (E3 ref values) | todo |
-| B4.5 | property tests: round-trip, monotonicity, eDPI invariance | `tests/core/*.spec.ts` | todo |
+| B4.1 | cmPer360, sensFromCm, edpi, degPerCount | `core/sensitivity.ts` + `tests/core/sensitivity.spec.ts` (goldens, guards) | verified |
+| B4.2 | roundToValorantPrecision returns all fields (E5 both limits) | `core/sensitivity.ts` + spec (E5 worked example, per-DPI delta-bound sweep) | verified |
+| B4.3 | bestDpiForTarget: enumerate DPI 200–6400, rank post-rounding error first, then higher-sens, then common DPI (+E5) | `core/sensitivity.ts` + spec (ranking monotonicity, 800-DPI example, range guards) | verified |
+| B4.4 | angleToPixels / pixelToAngle (verified FOV model), scopedDegPerCount(model) | `core/sensitivity.ts` + spec (inverse round-trip, E3 Model A ref values ×6 zooms, Model B/C, guards) | verified |
+| B4.5 | property tests: round-trip, monotonicity, eDPI invariance | `tests/core/sensitivity.spec.ts` | verified |
 
 ## B.7 PART B 5 — scene, targets, physics
 
@@ -180,7 +180,7 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 | M# | Content | Status |
 |---|---|---|
 | 1 | repo, tooling, strict TS, CI with blocking tests | verified — git repo, pinned deps, strict tsconfigs, eslint no-any, vitest 4.1.12, `.github/workflows/ci.yml` (lint+typecheck+test+build, windows-latest, node 22); blocking tests live: prompt integrity (A.1.1), version pins (A.2 item 14); `electron-vite build` emits all three bundles; electron binary smoke-launched |
-| 2 | core/sensitivity.ts + tests | todo |
+| 2 | core/sensitivity.ts + tests | verified — `core/sensitivity.ts` (all B4 functions + roundHalfUpDecimal tie rule + keepScopedFeelMultiplier + ScopeModel A/B/C + SYNAPSE_FACTORY_DPIS), `tests/core/sensitivity.spec.ts` (31 tests), `tests/audit/` (A.3 audit, 53 total tests green); constants from `valorant.config.json`; tsconfig.node.json now includes `core/**/*` |
 | 3 | raw input + three loops + latency HUD | todo |
 | 4 | Stage 0 calibration | todo |
 | 5 | scene, targets, hit testing, crosshair editor | todo |
@@ -199,9 +199,9 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 |---|---|---|---|
 | E1 | section renumbering of non-neg 6 | reading rule applied | verified |
 | E2 | two multipliers; corrected zoom table; ADS stages required; Ghost zoom unresolved → verify | scoping module, Phase 0 item 6 | todo |
-| E3 | Model A with zoomFov=103/zoom, ref values, Model C, per-zoom wizard; "keep my scoped feel" conversion rule | `core/scoping.ts`, wizard + tests | todo |
+| E3 | Model A with zoomFov=103/zoom, ref values, Model C, per-zoom wizard; "keep my scoped feel" conversion rule | `core/sensitivity.ts` (ScopeModel A/B/C + keepScopedFeelMultiplier) + spec (all six E3 ref values to 4 decimals; wizard UI at Milestone 9) | partial (math verified; wizard later) |
 | E4 | updated seed values; conflicts to resolve (fire rates, magazine, band edges) | Phase 0 item 7 | todo |
-| E5 | rounding vs quantization limits; DPI ranking order; worked example | `core/sensitivity.ts` + tests | todo |
+| E5 | rounding vs quantization limits; DPI ranking order; worked example | `core/sensitivity.ts` + spec (E5 worked example exact, ranking order test) | verified (math; UI later) |
 | E6 | flickDir/eAlong definitions; solver formula verified; per-direction gains; damping | solver + tests | todo |
 | E7 | Stage 1 ≥20/dir/bucket; pooled n≥30 across buckets; resumable sessions; 1.5s pacing default | stage runner | todo |
 | E8 | pointer-lock promise/permission/NotSupported handling; pointerrawupdate/coalesced decision; event ordering; timeStamp | input pipeline, `tools/input-rate/` | todo |
@@ -212,7 +212,7 @@ Current evaluation at milestone: **Milestone 1 — complete** (repo, tooling, st
 | E13 | bias labels/thresholds; spread separate from bias | metrics UI | todo |
 | E14 | latency honesty + guidance panel | latency screen | todo |
 | E15 | exact vs approximate statement; real-game confirmation step | verdict screen | todo |
-| E16 | added blocking tests | tests | todo |
+| E16 | added blocking tests | `tests/core/sensitivity.spec.ts`, `tests/audit/audit.test.ts` (both run in CI via `vitest.config.ts` include `tests/**/*.{test,spec}.ts`); E3/E5/A.3 sub-items verified this milestone | partial (remaining E16 items at later milestones) |
 
 ## D. PART D items
 
