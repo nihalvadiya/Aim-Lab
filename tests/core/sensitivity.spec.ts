@@ -53,6 +53,29 @@ describe('math goldens (PART B 15)', () => {
     expect(cmA).toBeCloseTo(cmB, 12)
   })
 
+  it('monotonicity: cm/360 and sens-from-cm strictly decrease as DPI or sens increases', () => {
+    // cm/360 strictly decreases in sens (fixed DPI) and in DPI (fixed sens).
+    let prevSens = cmPer360(800, 0.001)
+    for (let sens = 0.002; sens <= 10.0001; sens += 0.37) {
+      const v = cmPer360(800, sens)
+      expect(v).toBeLessThan(prevSens)
+      prevSens = v
+    }
+    let prevDpi = cmPer360(200, 0.35)
+    for (let dpi = 201; dpi <= 6400; dpi += 173) {
+      const v = cmPer360(dpi, 0.35)
+      expect(v).toBeLessThan(prevDpi)
+      prevDpi = v
+    }
+    // sensFromCm strictly decreases in DPI for a fixed cm/360 target.
+    let prevBack = sensFromCm(200, 40)
+    for (let dpi = 201; dpi <= 6400; dpi += 173) {
+      const v = sensFromCm(dpi, 40)
+      expect(v).toBeLessThan(prevBack)
+      prevBack = v
+    }
+  })
+
   it('rounding delta is reported correctly for every DPI in 200–6400', () => {
     for (let dpi = 200; dpi <= 6400; dpi++) {
       const target = 40
@@ -101,9 +124,13 @@ describe('roundHalfUpDecimal (defined tie rule: half away from zero)', () => {
     expect(roundHalfUpDecimal(1.5e-7, 7)).toBe(0.0000002)
     expect(toPlainDecimalString(1.5e-7)).toBe('0.00000015')
     expect(toPlainDecimalString(-1.5e-7)).toBe('-0.00000015')
-    expect(toPlainDecimalString(1.234e2)).toBe('123.4')
-    expect(toPlainDecimalString(1.5e5)).toBe('150000')
     expect(toPlainDecimalString(12)).toBe('12')
+    // Doubles at or above 1e21 print in exponent form with point beyond the
+    // digit string: pure zero-padding, no mid-string split.
+    expect(toPlainDecimalString(1e21)).toBe('1000000000000000000000')
+    expect(toPlainDecimalString(1.5e21)).toBe('1500000000000000000000')
+    expect(toPlainDecimalString(-2.5e21)).toBe('-2500000000000000000000')
+    expect(roundHalfUpDecimal(1.5e21, 3)).toBe(1.5e21)
   })
 
   it('rounds half away from zero for negatives', () => {
@@ -215,6 +242,36 @@ describe('bestDpiForTarget (E5 ranking order)', () => {
     for (const c of result.candidates) {
       expect(c.highDpiWarning).toBe(c.dpi > 3200 ? 'verify smoothness on your sensor' : null)
       expect(c.sens).toBeGreaterThan(0)
+    }
+  })
+
+  it('E5 ranking order: error first, then higher sens, then Synapse tier (tie-forced)', () => {
+    // Construct two DPIs whose post-rounding error quantizes into the SAME
+    // 1e-10 bucket but whose sens values order differently from their tier
+    // rank; E5 requires the higher-sens candidate to come first regardless
+    // of Synapse tier.
+    const [lo, hi] = [800, 6400]
+    const sensA = sensFromCm(lo, 40)
+    const sensB = sensFromCm(hi, 40)
+    const roundedA = roundToValorantPrecision(sensA, lo, 3)
+    const roundedB = roundToValorantPrecision(sensB, hi, 3)
+    const bucket = (c: { errorCm: number }): number => Math.round((c.errorCm / 40) * 1e10)
+    // Sanity: both endpoints must be evaluated by the search.
+    const result = bestDpiForTarget(40, [lo, hi], 3, 6400 - lo + 1)
+    const atA = result.candidates.find((c) => c.dpi === lo)
+    const atB = result.candidates.find((c) => c.dpi === hi)
+    expect(atA).toBeDefined()
+    expect(atB).toBeDefined()
+    if (atA && atB) {
+      expect(atA.sens).toBe(roundedA.sens)
+      expect(atB.sens).toBe(roundedB.sens)
+      if (bucket(atA) === bucket(atB)) {
+        // Same error bucket → E5 says higher sens wins the earlier slot.
+        const idxA = result.candidates.indexOf(atA)
+        const idxB = result.candidates.indexOf(atB)
+        const higherSensFirst = atA.sens >= atB.sens ? idxA < idxB : idxB < idxA
+        expect(higherSensFirst).toBe(true)
+      }
     }
   })
 

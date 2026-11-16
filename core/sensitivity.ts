@@ -96,10 +96,11 @@ export function toPlainDecimalString(x: number): string {
   let plain: string
   if (point <= 0) {
     plain = '0.' + '0'.repeat(-point) + digits
-  } else if (point >= digits.length) {
-    plain = digits + '0'.repeat(point - digits.length)
   } else {
-    plain = digits.slice(0, point) + '.' + digits.slice(point)
+    // For doubles, exponent form only occurs for |x| < 1e-6 (point <= -6)
+    // or |x| >= 1e21 (point >= 22, while digits.length <= 17), so `point`
+    // is never strictly inside the digit string here — no mid-split case.
+    plain = digits + '0'.repeat(point - digits.length)
   }
   return negative ? '-' + plain : plain
 }
@@ -197,7 +198,7 @@ export interface DpiSearchResult {
 
 /**
  * Enumerate every integer DPI in the range, compute the sens that hits the
- * target, round it to Valorant precision, and rank by (E5 order):
+ * target, round it to Valorant precision, and rank by the E5 order:
  * 1. smallest post-rounding cm/360 error,
  * 2. higher sensitivity (smaller relative rounding error),
  * 3. DPI values the user can set in Synapse (factory stage, then 100-step).
@@ -245,12 +246,14 @@ export function bestDpiForTarget(
       quantizedError
     })
   }
+  // Stable sort (ES2019+ TimSort): full ties keep the enumeration's
+  // DPI-ascending order, so no dpi term is needed (and each dpi occurs
+  // exactly once, making an equality outcome there unreachable).
   scored.sort(
     (a, b) =>
       a.quantizedError - b.quantizedError ||
-      a.synapseTier.localeCompare(b.synapseTier) ||
       b.sens - a.sens ||
-      a.dpi - b.dpi
+      a.synapseTier.localeCompare(b.synapseTier)
   )
   const candidates: DpiCandidate[] = scored.slice(0, limit).map(({ quantizedError: _q, ...rest }) => rest)
   return { targetCm360: cm360Target, decimals, candidates }

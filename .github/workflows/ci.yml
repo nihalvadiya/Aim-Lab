@@ -29,5 +29,8 @@ jobs:
       - name: Blocking tests (PART B 15)
         run: npm test
 
+      - name: Core math 100% branch coverage gate (PART B 4)
+        run: npm run test:coverage
+
       - name: Build (electron-vite: main + preload + renderer)
         run: npm run build

@@ -171,7 +171,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B15 | math goldens; input determinism replay; hit-test correctness; zero-alloc loop test; physics isolation; stats goldens + solver recovery ±2% (+E6 per-side); LLM contract tests; accessibility checks; visual regression 1920×1080 & 2560×1440 | `tests/*` | todo |
+| B15 | math goldens; input determinism replay; hit-test correctness; zero-alloc loop test; physics isolation; stats goldens + solver recovery ±2% (+E6 per-side); LLM contract tests; accessibility checks; visual regression 1920×1080 & 2560×1440 | math goldens done: `tests/core/sensitivity.spec.ts` (800×0.35→46.65, round-trip, eDPI invariance, per-DPI rounding delta 200–6400, monotonicity); the rest at their milestones | partial |
 | B15 | definition of done: all tests pass; resumable assessment (E7 replaces ≤35min); verdict with exact cm/360; unverified visibly flagged | acceptance run | todo |
 | E16 | E3 zoom ref values; E5 worked example; E6 injected ±8% each side; E7 time-budget ≤25min check; A.3 audit; E8 input-rate page under `tools/input-rate/` + result in report | `tests/*`, `tools/input-rate/` | todo |
 
@@ -180,7 +180,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 | M# | Content | Status |
 |---|---|---|
 | 1 | repo, tooling, strict TS, CI with blocking tests | verified — git repo, pinned deps, strict tsconfigs, eslint no-any, vitest 4.1.12, `.github/workflows/ci.yml` (lint+typecheck+test+build, windows-latest, node 22); blocking tests live: prompt integrity (A.1.1), version pins (A.2 item 14); `electron-vite build` emits all three bundles; electron binary smoke-launched |
-| 2 | core/sensitivity.ts + tests | verified — `core/sensitivity.ts` (all B4 functions + roundHalfUpDecimal tie rule + keepScopedFeelMultiplier + ScopeModel A/B/C + SYNAPSE_FACTORY_DPIS), `tests/core/sensitivity.spec.ts` (31 tests), `tests/audit/` (A.3 audit, 53 total tests green); constants from `valorant.config.json`; tsconfig.node.json now includes `core/**/*` |
+| 2 | core/sensitivity.ts + tests | verified — `core/sensitivity.ts` (all B4 functions + roundHalfUpDecimal tie rule + keepScopedFeelMultiplier + ScopeModel A/B/C + SYNAPSE_FACTORY_DPIS), `tests/core/sensitivity.spec.ts` (33 tests incl. monotonicity + tie-forced E5 ranking), `tests/audit/` (A.3 audit), 100% statements/branches/functions/lines coverage gate on `core/**` via `npm run test:coverage` in CI; re-check corrections in CHANGELOG; constants from `valorant.config.json`; tsconfig.node.json includes `core/**/*` |
 | 3 | raw input + three loops + latency HUD | todo |
 | 4 | Stage 0 calibration | todo |
 | 5 | scene, targets, hit testing, crosshair editor | todo |

@@ -43,12 +43,15 @@ const deviations: Record<string, string> = {
 
 // Tooling support packages pinned to versions compatible with the set above
 // (verified via npm registry peer/engines metadata, 2026-11-17).
+// @vitest/coverage-v8 must match the vitest version exactly (vitest rejects
+// mismatched coverage providers), so it follows the vitest deviation pin.
 const tooling: Record<string, string> = {
   'typescript-eslint': '8.73.0',
   '@vitejs/plugin-react': '6.3.0',
   '@types/node': '20.19.41',
   '@types/react': '19.3.0',
-  '@types/react-dom': '19.3.0'
+  '@types/react-dom': '19.3.0',
+  '@vitest/coverage-v8': '4.1.12'
 }
 
 function pinOf(name: string): string {
