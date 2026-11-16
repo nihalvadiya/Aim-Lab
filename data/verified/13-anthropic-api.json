@@ -1,0 +1,54 @@
+{
+  "id": "13-anthropic-api",
+  "verifiedAt": "2026-11-17",
+  "claims": [
+    {
+      "claim": "Current Sonnet-class and Opus-class model IDs for API calls (docs.anthropic.com; per mandate the example was 'claude-sonnet-4-5-20250929 style')",
+      "verdict": "corrected",
+      "found": "docs.anthropic.com now redirects to platform.claude.com/docs. The Models overview page (fetched 2026-11-17) lists the latest lineup: Claude Fable 5.2 (claude-fable-5-2, $8/$40 per MTok), Claude Opus 5.5 (claude-opus-5-5, $4/$20), Claude Sonnet 5.5 (claude-sonnet-5-5, $2/$10), Claude Haiku 5.5 (claude-haiku-5-5, from $0.10/$0.50). Current Sonnet-class ID: claude-sonnet-5-5. Current Opus-class ID: claude-opus-5-5. All have 1M-token context, 128K max output, Jun 2026 knowledge cutoff; retirement 'not sooner than' 2027-09/10/11 dates. Doc note: 'Every Claude model ID is a pinned snapshot, including the dateless IDs used from the 4.6 generation on' — i.e. claude-sonnet-5-5 and claude-opus-5-5 are themselves pinned snapshots, no dated-suffix variant is required. The 4.x generation still exists but is old: claude-sonnet-4-5 and claude-sonnet-4-5-20250929 are listed under 'All models' (200K context) — do NOT use them for new work. Docs' own code examples call model 'claude-opus-5-5' with header 'anthropic-version: 2026-10-21'.",
+      "sourceUrls": [
+        "https://platform.claude.com/docs/en/models/overview",
+        "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "Replace any 'claude-sonnet-4-5-20250929' default with 'claude-sonnet-5-5' (and use 'claude-opus-5-5' if an Opus-class model is needed). Send with header anthropic-version: 2026-10-21.",
+      "action": "Store model IDs in config as claude-sonnet-5-5 (fast/cheap default) and claude-opus-5-5 (quality tier); no dated suffix."
+    },
+    {
+      "claim": "Tool-use syntax: tools parameter shape with name/description/input_schema, and tool_result content blocks",
+      "verdict": "confirmed",
+      "found": "docs.claude Code 'Define tools' (status: stable): client tools go in the top-level 'tools' parameter; each user-defined tool has 'name' (regex ^[a-zA-Z0-9_-]{1,128}$), 'description' (detailed text), 'input_schema' (JSON Schema object), optional 'input_examples' (array of schema-valid input objects), plus optional properties cache_control, strict, defer_loading, allowed_callers. Response: stop_reason 'tool_use' with content blocks {type:'tool_use', id:'toolu_...', name, input}. Results are returned in a role:'user' message as {type:'tool_result', tool_use_id, content (string OR array of text/image/document blocks), is_error?}. Formatting rules: tool_result blocks must immediately follow the tool_use message, and within the user message tool_result blocks must come FIRST (text after). tool_choice: auto (default) | any | tool | none — note: on Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Fable 5.1/Mythos 5.1 the 'any' and 'tool' choices return 400; use 'auto' + strict tool use instead.",
+      "sourceUrls": [
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Implement the manual loop exactly as documented, or use the SDK Tool Runner to handle it; never mix text before tool_result blocks."
+    },
+    {
+      "claim": "Structured/JSON-schema-constrained output feature (GA status)",
+      "verdict": "confirmed",
+      "found": "'Structured outputs' are GA on the Messages API ('Availability: Available, all supported platforms, all models'). Two complementary mechanisms: (1) JSON outputs — send 'output_config': { format: { type: 'json_schema', schema: <json-schema> } }; response JSON arrives in the text content block. (2) Strict tool use — set strict: true on tool definitions to schema-validate tool inputs. Constraints: supported JSON Schema subset (basic types, enum, const, anyOf/allOf with limits, internal $ref/$defs, string formats date-time/time/date/duration/email/hostname/uri/ipv4/ipv6/uuid, minItems 0-1); unsupported: recursion, external $ref, numeric/string-length constraints, additionalProperties other than false (every object needs additionalProperties: false). Grammar is compiled on first use (~90s on Bedrock; cached 24h). Migration: the old 'output_format' parameter is deprecated and requires the 'structured-outputs-2025-11-13' beta header; the GA path needs no beta header. TS SDK generates/validates schemas (examples/structured-outputs-json-schema.ts).",
+      "sourceUrls": [
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+        "https://github.com/anthropics/anthropic-sdk-typescript/blob/main/examples/structured-outputs-json-schema.ts"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "For fixed-shape coach feedback, use output_config.format with type:'json_schema', additionalProperties:false on every object, and remember first-request latency from grammar compilation (or prefer strict:true tools for streaming UIs)."
+    },
+    {
+      "claim": "Current Anthropic SDK for Node/TypeScript package name and major version",
+      "verdict": "confirmed",
+      "found": "npm registry /@anthropic-ai/sdk/latest: version '1.9.0' (fetched 2026-11-17). Engines: none declared; peerDependencies: zod ^3.25.0 || ^4.0.0 (optional, for typed structured outputs); dependencies include standardwebhooks, json-schema-to-ts, @opentelemetry/api.",
+      "sourceUrls": [
+        "https://registry.npmjs.org/@anthropic-ai/sdk/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Install @anthropic-ai/sdk@^1.9.0; add zod ^4 if using typed structured-output helpers."
+    }
+  ],
+  "notes": "docs.anthropic.com is a redirect alias for platform.claude.com/docs; all citations use the canonical platform.claude.com URLs. The current 'anthropic-version' API header seen in official examples is 2026-10-21. Model naming anomaly recorded verbatim from docs: the current generation includes lines 'Fable' and 'Mythos' (Fable 5.2 is newest overall, limited-availability Mythos 5.2 is gated by verification programs); Sonnet 5.5 is the recommended everyday tier."
+}

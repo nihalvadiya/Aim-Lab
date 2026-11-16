@@ -1,0 +1,57 @@
+{
+  "id": "03-fov",
+  "claims": [
+    {
+      "claim": "Valorant horizontal FOV is fixed at 103 degrees at 16:9",
+      "verdict": "confirmed",
+      "found": "103 deg horizontal at 16:9 is the agreed figure across all sources. Strongest available provenance: Riot's game director (Ziegler) publicly stated the game uses 'a 103 Horizontal FoV based on the 16:9 aspect ratio' (reported by Esports Tales, 2020), and a beta-era r/VALORANT post records 'We've been told by the developers that the FOV will be locked at 103'. valdb.gg states 'Riot's game director has stated the figure publicly'. Corroborated 2022-2026 by Prima Games, setup.gg, valorant-spind.de, clip.dor.gg, keyboardtester.click, fovcalculatorpro. There is no FOV slider; Riot treats it as a competitive-integrity lock.",
+      "sourceUrls": [
+        "https://www.esportstales.com/valorant/how-to-increase-fps-video-settings",
+        "https://www.reddit.com/r/VALORANT/comments/fv9hj2/kovaak_settings_for_valorant",
+        "https://valdb.gg/glossary/fov",
+        "https://primagames.com/tips/best-valorant-field-of-view-fov-settings",
+        "https://www.setup.gg/game/valorant/fov-stretched-resolution/",
+        "https://keyboardtester.click/blog/why-same-fov-feels-different-across-games.php"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Ship 103 deg hFOV at 16:9 as the app's FOV constant."
+    },
+    {
+      "claim": "vFOV = 2 x atan(tan(hFOV/2) / aspect); at 16:9 this yields vFOV ~= 70.53 deg (Riot's own figure: '71')",
+      "verdict": "confirmed",
+      "found": "The trigonometric derivation is standard and its 16:9 result matches Riot's own number: Esports Tales quoting Riot Ziegler gives 103 horizontal = '71 with a 16:9' [vertical]; the formula gives 2*atan(tan(51.5deg)/1.7778) = 70.53 deg. fovcalculatorpro.com independently shows the same worked example (tan(35.265deg)=0.7071, x1.7778, atan -> 51.50, x2 = 103.00); keyboardtester.click lists '103 H at 16:9 is about 70.53 V'; clip.dor.gg says 'About 70.5 deg vertical'.",
+      "sourceUrls": [
+        "https://www.esportstales.com/valorant/how-to-increase-fps-video-settings",
+        "https://fovcalculatorpro.com/games/valorant-fov",
+        "https://keyboardtester.click/blog/why-same-fov-feels-different-across-games.php",
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-range"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Implement vFOV = 2*atan(tan(103deg/2)/aspect). Use 70.53 deg for 16:9 in any per-pixel angular math (e.g., converting screen-space to angles for aim correction)."
+    },
+    {
+      "claim": "At non-16:9 aspect ratios / stretched / letterboxed, WHICH axis is locked: horizontal at 103, or vertical (FOV constant per aspect)?",
+      "verdict": "unresolved",
+      "found": "CONFLICT - community sources split into two mutually exclusive models, and Riot has never documented the behavior. Model A (horizontal locked at 103 at every aspect; vertical derived): Esports Tales quoting Riot Ziegler - '103 horizontal FoV is equal to 87 vertical FoV with a 4:3 aspect ratio' (i.e., horizontal stays 103 while vertical becomes 87); ultimatemove.eu - 'the horizontal FOV is locked at 103 no matter the aspect ratio'; setup.gg and tier1settings.com - 'Valorant keeps the horizontal FOV at 103 with 4:3 + Fill'. Model B (vertical locked at 70.53 at every aspect; horizontal derived): fovcalculatorpro.com - 'Valorant locks the vertical FOV at 70.53 degrees... horizontal FOV is derived automatically from your aspect ratio' (4:3 -> 86.63 H, 21:9 -> 117.57 H); cheatservice.co - 'Vertical FOV stays constant across aspect ratios'; valdb.gg - 'Moving from 16:9 to 4:3 crops the sides of the image' (horizontal shrinks, vertical preserved). keyboardtester.click only says 'Changing aspect ratio does not behave like Source Hor+; stretched output is not extra world view' (ambiguous). NOTE: the two models coincidentally produce nearly identical derived values at 4:3 (86.67 vs 86.63 deg), which likely fuels the disagreement. valorant-spind.de explicitly warns: 'Riot itself hasn't officially documented how Valorant renders 4:3 internally' and deliberately publishes no 4:3/16:10/21:9 FOV values for Valorant. Official Riot sources (Supported Resolutions support page; patch 9.09 notes removing the windowed 4:3 stretched-FOV exploit) confirm Riot restricts stretched-FOV advantages but do not state which axis is locked.",
+      "sourceUrls": [
+        "https://www.esportstales.com/valorant/how-to-increase-fps-video-settings",
+        "https://ultimatemove.eu/en/sensitivity-calculator-converter/",
+        "https://www.setup.gg/game/valorant/fov-stretched-resolution/",
+        "https://tier1settings.com/valorant-stretched-resolution-guide",
+        "https://fovcalculatorpro.com/games/valorant-fov",
+        "https://cheatservice.co/sensitivity-converter",
+        "https://valdb.gg/glossary/fov",
+        "https://keyboardtester.click/blog/why-same-fov-feels-different-across-games.php",
+        "https://www.valorant-spind.de/en/valorant-stretched-res.html",
+        "https://support.riotgames.com/en-us/valorant/support-tools/supported-resolutions-in-valorant",
+        "https://www.setup.gg/game/valorant/fov-stretched-resolution/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Do NOT implement non-16:9 FOV math based on either model. Restrict the app's angular math to 16:9 (where both models agree: hFOV=103, vFOV=70.53). If non-16:9 support is required later, measure empirically in-game (screenshot-angle calibration at 4:3) rather than trusting either community model."
+    }
+  ],
+  "notes": "Disagreement recorded verbatim: Ziegler/ultimatemove/setup.gg/tier1settings say horizontal 103 is locked across aspects (4:3 vertical becomes ~87); fovcalculatorpro/cheatservice/valdb say vertical 70.53 is locked across aspects (4:3 horizontal drops to ~86.63). Both cannot be true. All sources agree on the 16:9 numbers (103 H / ~70.53 V), so the app is safe on 16:9 only. Riot's Supported Resolutions page (retrieved 2026-11-17) documents only that unsupported extra-wide resolutions are cropped with black bars; no FOV-per-aspect statement. Patch 9.09 removed a windowed 4:3 stretched-FOV exploit, per setup.gg citing Riot patch notes."
+}

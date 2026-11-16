@@ -1,0 +1,54 @@
+{
+  "id": "01-yaw",
+  "claims": [
+    {
+      "claim": "Valorant rotates 0.07 degrees per mouse count per sensitivity unit (degrees_per_count = 0.07 x sens)",
+      "verdict": "confirmed",
+      "found": "0.07 deg/count is the universal Valorant yaw used by every reputable community converter and calculator checked (mouse-sensitivity.com, AimHub, SensitivityMatch, MouseTester.io, Gear Geeks, WinroGames 'Verified' status, SensLab, UltimateMove, RigPolice). mouse-sensitivity.com's own recommended-sens table for 400 DPI (0.408-1.633) maps exactly to cm/360 = 13062.86/(DPI*sens) = 914.4/(DPI*sens*0.07), independently confirming 0.07. A beta-era r/VALORANT post records that Riot developers told the community the conversion math, and that KovaaK's 'UE4' sensitivity scale (=0.07 deg/count) matched Valorant exactly. IMPORTANT CAVEAT: this value was never officially published by Riot in docs or patch notes - zeroutil.com states 'Riot has never published Valorant's 0.07' and clip.dor.gg explicitly labels it 'a community conversion-site figure, not in official docs'. No Riot support article 'How does Valorant sensitivity work' exists.",
+      "sourceUrls": [
+        "https://www.mouse-sensitivity.com/n/valorant",
+        "https://aimhub.gg/en/sensitivity-calculator/valorant",
+        "https://sensitivitymatch.com/mouse-sensitivity-converter/valorant",
+        "https://mousetester.io/sensitivity/valorant",
+        "https://geargeeksgaming.com/data/game-sensitivity-constants/",
+        "https://winrogames.com/tools/sensitivity-yaw-values",
+        "https://senslab.pro/sensitivity",
+        "https://zeroutil.com/blog/sensitivity-conversion-yaw-constants",
+        "https://www.reddit.com/r/VALORANT/comments/fv9hj2/kovaak_settings_for_valorant"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06 (latest observed in retrieval, Sept 2026); no patch note changed the yaw constant",
+      "action": "Use 0.07 as the yaw constant. Cite it as a community-measured/developer-implied constant, not an officially documented one; keep a one-line provenance note in the app."
+    },
+    {
+      "claim": "The yaw is identical for the horizontal AND vertical axes",
+      "verdict": "unresolved",
+      "found": "No authoritative or community source checked explicitly states that Valorant's vertical (pitch) rotation rate equals the horizontal rate. Valorant exposes no separate vertical/pitch sensitivity setting in-game (only ADS and Scoped multipliers), and every sensitivity converter models the game with a single symmetric yaw - strong circumstantial evidence for symmetry. External tools (InterAccel) can change vertical sens independently, which confirms a separate vertical multiplier exists downstream but says nothing about its default. Neither Riot documentation nor patch notes address vertical rotation.",
+      "sourceUrls": [
+        "https://www.reddit.com/r/MouseAccel/comments/iehb21/is_there_a_way_to_increase_vertical_sensitivity",
+        "https://www.reddit.com/r/VALORANT/comments/m7bsi3/changing_vertical_sensitivity",
+        "https://aimhub.gg/en/sensitivity-calculator/valorant"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Assume vertical = horizontal (single symmetric 0.07 yaw) as the working model since the game has no separate pitch setting and all converters assume it, but flag this assumption in code comments as unverified; no in-app vertical-specific math should depend on it."
+    },
+    {
+      "claim": "The yaw is unchanged in the current patch",
+      "verdict": "confirmed",
+      "found": "All yaw-reference pages checked within the last ~4 months list Valorant at 0.07: Gear Geeks (2026-09-05), WinroGames 'Verified' (last checked 2026-09-22), SensitivityMatch ('Values checked October 2026'), mansone ('Last reviewed: September 2026. Yaw values are game-engine constants and rarely change between patches'), valorantsensconverter.com FAQ ('Riot Games has kept the yaw value at 0.07 since Valorant launched'). Valorant was on patch 13.04-13.06 during those checks. No patch note in any retrieved source mentions a sensitivity-scale change; the only related input change was patch 11.06 making Raw Input Buffer always-on, which changes input buffering, not the rotation rate.",
+      "sourceUrls": [
+        "https://geargeeksgaming.com/data/game-sensitivity-constants/",
+        "https://winrogames.com/tools/sensitivity-yaw-values",
+        "https://sensitivitymatch.com/mouse-sensitivity-converter/valorant",
+        "https://mansone.com/tools/sensitivity-converter",
+        "https://1v9.gg/blog/best-sensitivity-for-valorant",
+        "https://itsesports.com/guides/valorant-best-settings/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Safe to ship with 0.07. Add a periodic re-verification step (re-run this check per major patch) since 0.07 is community-measured, not contractually fixed by Riot."
+    }
+  ],
+  "notes": "Verdict nuance: 'confirmed' means confirmed by multiple independent reputable community sources plus exact arithmetic cross-checks against mouse-sensitivity.com's own data - NOT confirmed by official Riot documentation, which does not exist for this constant. The horizontal=vertical symmetry claim is the weakest link and is marked unresolved. densi.dev and mouse-sensitivity.com forum threads were partially reachable; mouse-sensitivity.com's Valorant page data was used as cross-check, densi.dev was not reachable and is not cited."
+}

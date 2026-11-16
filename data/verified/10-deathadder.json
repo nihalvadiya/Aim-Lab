@@ -1,0 +1,177 @@
+{
+  "id": "10-deathadder",
+  "product": "Razer DeathAdder Essential (RZ01-02540 legacy / RZ01-03850 current)",
+  "claims": [
+    {
+      "claim": "Sensor is optical",
+      "verdict": "confirmed",
+      "found": "Razer official spec: 'True 6,400 DPI optical sensor' (support FAQ RZ01-02540 a_id/3718 & 2060; master guide PDF p.6); razer.com BR spec table: Sensor = Ópticos (Optical).",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://mysupport.razer.com/app/answers/detail/a_id/2060",
+        "https://dl.razerzone.com/master-guides/RazerSynapse3/DeathAdderEssential-00000152-en.pdf",
+        "https://www.razer.com/br-pt/gaming-mice/razer-deathadder-essential/5534142000?specs=1"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: sensorType = optical"
+    },
+    {
+      "claim": "Max DPI = 6400",
+      "verdict": "confirmed",
+      "found": "Razer support FAQ and razer.com BR tech-specs both list Max Sensitivity (DPI) = 6400; master guide: 'True 6,400 DPI optical sensor'. No Razer source supports any higher value for this model.",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://www.razer.com/br-pt/gaming-mice/razer-deathadder-essential/5534142000?specs=1",
+        "https://dl.razerzone.com/master-guides/RazerSynapse3/DeathAdderEssential-00000152-en.pdf"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: maxDpi = 6400"
+    },
+    {
+      "claim": "DPI steps available in Razer Synapse (granularity, min DPI, does a 200 DPI setting exist?)",
+      "verdict": "corrected",
+      "found": "Razer master guide: factory DPI stages are 400, 800, 1600 (default), 3200, 6400, and 'the DPI stages can be customized using Razer Synapse' (up to 5 stages, typed free-form values, optional separate X/Y — Razer support a_id/1712, 1997). Synapse OTF adjustments move in increments of 50 (Razer support a_id/1814). Hands-on sources pinpoint the practical bounds on this specific mouse: '5 DPI settings from 200 to 6400 in 100 increments' (Techspin review, 2021) and DPI adjustment step = 100 DPI with min configurable DPI noted in rtings' review (per Arkivo's citation of rtings). So: NOT every 100-step integer is guaranteed by Razer — Razer only documents arbitrary typed stage values; third-party testing reports 100-DPI granularity and a 200 DPI minimum. A 200 DPI setting is achievable in Synapse 3 (typed/custom stage), but 200 is NOT a factory default stage (factory min = 400).",
+      "sourceUrls": [
+        "https://dl.razerzone.com/master-guides/RazerSynapse3/DeathAdderEssential-00000152-en.pdf",
+        "https://mysupport.razer.com/app/answers/detail/a_id/1712",
+        "https://mysupport.razer.com/app/answers/detail/a_id/1997",
+        "https://mysupport.razer.com/app/answers/detail/a_id/1814",
+        "https://www.techspinreview.com/2021-deathadder-essential",
+        "https://arkivo.dev/mice/razer-deathadder-essential",
+        "https://www.techpowerup.com/review/razer-deathadder-essential/5.html"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "validateDpi(d) => { minDpi: 200, maxDpi: 6400, documentedGranularity: 'custom stage values typed in Synapse 3 (free-form); third-party reports 100-DPI increments; OTF shortcut adjusts in 50-DPI increments', factoryStages: [400, 800, 1600, 3200, 6400], stages: 'up to 5, optional X/Y split' }",
+      "action": "store minDpi=200, maxDpi=6400, factoryStages, and 100-DPI step granularity as observation-with-source; if the app ever clamps/quantizes user DPI inputs it must allow ANY user-selected value (Razer officially permits arbitrary typed stage values) and must not silently snap to 100-marked values as if that were a Razer guarantee"
+    },
+    {
+      "claim": "Max tracking speed = 220 IPS",
+      "verdict": "confirmed",
+      "found": "Razer support FAQ and master guide: 'Up to 220 inches per second (IPS)'. razer.com BR: Velocidade máx. (IPS) = 220. Master guide PDF (p.6) independently cited by Arkivo as maker maximum claims of 220 IPS.",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://dl.razerzone.com/master-guides/RazerSynapse3/DeathAdderEssential-00000152-en.pdf",
+        "https://www.razer.com/br-pt/gaming-mice/razer-deathadder-essential/5534142000?specs=1"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: maxSpeedIps = 220"
+    },
+    {
+      "claim": "One retailer claims 450 IPS and 'no acceleration'",
+      "verdict": "corrected",
+      "found": "Retailer/catalogue getpc.co.in states 'tracks at 450 IPS with no acceleration'. Razer authoritative sources state 220 IPS. The 450 IPS figure belongs to Razer's '5G Advanced' sensor marketing (DeathAdder Elite generation), not the Essential — the retailer appears to have copied marketing from a different sensor tier. 'No acceleration' is a derived claim not stated by Razer for this model (Razer advertises a 30 G acceleration ceiling metric, not an 'acceleration-free' guarantee).",
+      "sourceUrls": [
+        "https://getpc.co.in/parts/mouse/razer-deathadder-essential",
+        "https://www.razer.com/campaigns/razer-5g-advanced-optical-sensor",
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "reject the retailer claim; use 220 IPS (Razer) regardless"
+    },
+    {
+      "claim": "Max acceleration = 30 G",
+      "verdict": "confirmed",
+      "found": "Razer support FAQ: '220 inches per second (IPS) / 30 G acceleration'; razer.com BR: Aceleração máx. (G) = 30. (One review site, vividrepairs.co.uk, lists 35 G — not corroborated by Razer or TechPowerUp; rejected.)",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://www.razer.com/br-pt/gaming-mice/razer-deathadder-essential/5534142000?specs=1",
+        "https://www.techpowerup.com/review/razer-deathadder-essential/5.html"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: maxAccelerationG = 30"
+    },
+    {
+      "claim": "Polling rate = 1000 Hz (1 ms)",
+      "verdict": "confirmed",
+      "found": "Razer support FAQ: '1000 Hz Ultrapolling'. Selectable options in Synapse for this mouse are 500 or 1000 Hz (TechPowerUp review; Techspin review: 'Polling rate is a 500/1000 toggle').",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://www.techpowerup.com/review/razer-deathadder-essential/5.html",
+        "https://www.techspinreview.com/2021-deathadder-essential"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: pollingHz = 1000 (settable; users may have it at 500 — app should read actual report rate or tolerate both)"
+    },
+    {
+      "claim": "5 programmable buttons",
+      "verdict": "confirmed",
+      "found": "Razer: '5 Independently programmable Hyperesponse buttons'; B&H listing: 5 programmable buttons.",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://www.bhphotovideo.com/c/product/1851346-REG/razer_rz01_03850100_r3u1_deathadder_essential_ergonomic_wired.html"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: buttons = 5"
+    },
+    {
+      "claim": "Weight = 96 g",
+      "verdict": "confirmed",
+      "found": "Razer: 'Approx. Weight: 96 g / 0.211 lbs (Excluding Cable)'. rtings measured 93.2 g — measurement variance, Razer spec is 96 g.",
+      "sourceUrls": [
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718",
+        "https://www.rtings.com/mouse/reviews/razer/deathadder-essential"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: weightG = 96 (excludes cable)"
+    },
+    {
+      "claim": "Wired USB-A",
+      "verdict": "confirmed",
+      "found": "Razer master guide product requirements: 'USB Type-A port'; B&H: 'Wired USB-A Connection'; Razer BR: Connectivity = Com fio (Wired) - Standard Cable, 1.8 m.",
+      "sourceUrls": [
+        "https://dl.razerzone.com/master-guides/RazerSynapse3/DeathAdderEssential-00000152-en.pdf",
+        "https://www.bhphotovideo.com/c/product/1851346-REG/razer_rz01_03850100_r3u1_deathadder_essential_ergonomic_wired.html",
+        "https://www.razer.com/br-pt/gaming-mice/razer-deathadder-essential/5534142000?specs=1"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: connectivity = wired USB-A"
+    },
+    {
+      "claim": "Single-colour green lighting",
+      "verdict": "confirmed",
+      "found": "Razer master guide: 'Single-color green lighting'. Razer FAQ nuance: single-color green on the Black model, single-color WHITE on the White model.",
+      "sourceUrls": [
+        "https://dl.razerzone.com/master-guides/RazerSynapse3/DeathAdderEssential-00000152-en.pdf",
+        "https://mysupport.razer.com/app/answers/detail/a_id/3718"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "use as-is: lighting = single-colour green (Black); note White variant ships white lighting"
+    },
+    {
+      "claim": "Sensor model = PAW3327 (one database) vs PMW3339 (another database)",
+      "verdict": "unresolved",
+      "found": "Razer does not publish the sensor part number for the DeathAdder Essential — no official source names a PixArt model. Third-party evidence: TechPowerUp's 2019 teardown-adjacent review identifies 'PixArt PAW3328, which is a Razer-specific variant of the PAW3327 as far as I know' (explicitly hedged); vividrepairs database lists PAW3328; sb-computers retail listing lists PAW3327; vivi-repairs' spec table alternately says 'PixArt PAW3328'. No source found in this verification runs PMW3339; that value appears invented/confused (PMW3339 is an unrelated optical navigation part). TechPowerUp's PAW3328/'variant of PAW3327' is the most credible non-Razer identification, but it is explicitly 'as far as I know' and Razer-branded sensors historically have custom firmware/variants.",
+      "sourceUrls": [
+        "https://www.techpowerup.com/review/razer-deathadder-essential/5.html",
+        "https://www.sb-computers.co.uk/razer-deathadder-essential",
+        "https://www.vividrepairs.co.uk/razer-deathadder-essential-2021-review"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "record sensorModel = \"unconfirmed\"; the app must NEVER branch logic on the sensor model (no PAW3327/3328/3339-dependent behavior, no capability inference from part number — only from the Razer-published specs above)"
+    },
+    {
+      "claim": "Whether selected DPI values are achieved by native sensor steps vs. interpolation",
+      "verdict": "unresolved",
+      "found": "No Razer document states the native hardware DPI steps or whether Synapse-applied values (e.g. 200, 100-increments, typed values like 1234) map 1:1 to native sensor resolution or are interpolated/scaled in firmware. Third-party implication: rtings' measured CPI data for this mouse exists behind their paywall and was not accessible; TechPowerUp found one anomalous CPI step (800 'deviates quite a bit') which hints at non-native values but is not proof of interpolation. Nothing authoritative either way.",
+      "sourceUrls": [
+        "https://www.techpowerup.com/review/razer-deathadder-essential/5.html",
+        "https://www.rtings.com/mouse/reviews/razer/deathadder-essential"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "record as unresolved; the app must treat user-chosen DPI as the requested setting delivered by the mouse driver and must not assume linear interpolation behavior — if cm/360° or sensitivity math needs the true effective DPI, measure it at runtime (e.g. count counts-per-inch) rather than deriving from spec-sheet DPI"
+    }
+  ],
+  "notes": "Authoritative sources: Razer Support FAQ (RZ01-02540 legacy, a_id/3718 & 2060; RZ01-03850 current, a_id/20332), Razer DeathAdder Essential Master Guide PDF (00000152-en, 2024-06-11), and the razer.com regional product pages. Two model generations exist (RZ01-02540 2018 legacy; RZ01-03850 current revision) — Razer lists identical performance specs (6400 DPI / 220 IPS / 30 G / 1000 Hz / 5 buttons / 96 g) for both; dimensions differ slightly between generations. This mouse has NO DPI button and NO onboard memory — all DPI customization requires Razer Synapse 3 on a connected Windows PC (a fact the app should not depend on being present). Open items: (1) sensor part number unconfirmed — app must never branch on it; (2) native-vs-interpolated DPI undetermined — treat DPI as a requested setting, not a hardware guarantee."
+}

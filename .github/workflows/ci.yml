@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    # Windows is the primary target (PART B 2).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck (strict TS, no `any` — PART B 2)
+        run: npm run typecheck
+
+      - name: Blocking tests (PART B 15)
+        run: npm test
+
+      - name: Build (electron-vite: main + preload + renderer)
+        run: npm run build

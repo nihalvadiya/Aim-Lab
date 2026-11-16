@@ -1,0 +1,85 @@
+{
+  "id": "06-zoom-levels",
+  "verifiedOn": "2026-11-17",
+  "currentPatch": "13.10",
+  "claims": [
+    {
+      "claim": "Rifles/SMG/LMG ADS zoom magnifications: Phantom 1.25x, Vandal 1.25x, Spectre 1.15x, Stinger 1.15x, Bulldog 1.25x, Guardian 1.5x, Ares 1.15x, Odin 1.15x.",
+      "verdict": "confirmed",
+      "found": "All eight match exactly, cross-verified between the valorant-api.com datamine (adsStats.zoomMultiplier; data served with release-13.10 CDN asset URLs, i.e. current to patch 13.10) and the Lua-based VALORANT wiki (wiki.playvalorant.com, e.g. Phantom page shows 'Ada: Alt Fire - Aim down sights, Zoom 1.25x'). Values: Phantom 1.25, Vandal 1.25, Bulldog 1.25, Spectre 1.15, Stinger 1.15, Guardian 1.5, Ares 1.15, Odin 1.15.",
+      "sourceUrls": [
+        "https://valorant-api.com/v1/weapons",
+        "https://wiki.playvalorant.com/en-us/Phantom",
+        "https://wiki.playvalorant.com/en-us/Operator"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use these eight values directly in the app's zoom model."
+    },
+    {
+      "claim": "Operator 2.5x and 5x; Outlaw 3.5x.",
+      "verdict": "confirmed",
+      "found": "Operator: datamine shows adsStats.zoomMultiplier 2.5 with weaponStats.feature = 'DualZoom'; wiki page states 'Dual Zoom toggle between 2.5x and 5x'. Outlaw: datamine zoomMultiplier 3.5 (no dual-zoom feature flag). The 5x secondary stage is not separately expressible in the API payload (single zoomMultiplier field), consistent with Riot representing stage 2 elsewhere in engine data.",
+      "sourceUrls": [
+        "https://valorant-api.com/v1/weapons",
+        "https://wiki.playvalorant.com/en-us/Operator"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Model Operator as a two-stage zoom (2.5x primary stage, 5x toggle) and Outlaw as single 3.5x."
+    },
+    {
+      "claim": "Marshal 3.5x (older sources say 2.5x - resolve).",
+      "verdict": "corrected",
+      "found": "Current value is 3.5x (datamine adsStats.zoomMultiplier 3.5; tracker.gg database 'Zoom Multiplier 3.5x'; both wikis agree). The 2.5x figure in older sources is genuine but outdated: patch 2.03 (April 2021) changed 'Zoom magnification increased 2.5x >>> 3.5x' alongside a 90% scoped movement speed buff and price cut 1100 -> 1000. Marshal has had only ONE zoom stage (3.5x) since; it is not dual-zoom.",
+      "sourceUrls": [
+        "https://valorant-api.com/v1/weapons",
+        "https://wiki.playvalorant.com/en-us/Marshal",
+        "https://tracker.gg/valorant/db/weapons/marshal",
+        "https://liquipedia.net/valorant/Marshal",
+        "https://egw.news/valorant/news/6415/full-changelog-of-patch-203-has-been-published-GnbSgAnr2"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use 3.5x. Document the 2.03 (2021-04) change in the app's data provenance so stale 2.5x references are not reintroduced."
+    },
+    {
+      "claim": "Ghost has no zoom or ADS mode at all.",
+      "verdict": "confirmed",
+      "found": "Datamine: weaponStats.adssStats = null and altFireType = null for Ghost (fireMode SemiAutomatic, silenced feature only). Wiki page for Ghost contains no 'Alt Fire' section whatsoever (unlike every ADS weapon, which lists Function/Zoom/Fire Rate under Alt Fire). No zoom magnification exists for the Ghost.",
+      "sourceUrls": [
+        "https://valorant-api.com/v1/weapons",
+        "https://wiki.playvalorant.com/en-us/Ghost"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Ghost (and all other sidearms/shotguns: Classic, Shorty, Frenzy, Bandit, Sheriff, Bucky, Judge, Melee) must be excluded from ADS/zoom handling in the app."
+    },
+    {
+      "claim": "ADS fire-rate changes (e.g. Phantom 11 -> 9.9 in ADS; Vandal ADS fire rate).",
+      "verdict": "confirmed",
+      "found": "Datamed fps (hip -> ADS, rounds/sec, from valorant-api.com weaponStats fireRate vs adsStats.fireRate, release-13.10 data): Phantom 11 -> 9.9 (exactly 90%, matching the wiki 'Alt Fire Fire Rate 90% (9.9 rounds/sec)'); Vandal 9.75 -> 8.775 (90% - note the mandate's '11' baseline is Phantom-specific, Vandal's hip rate is 9.75); Spectre 13.333 -> 11.9997 (90%); Stinger 16 -> 8.4706 (ADS enters a 4-round burst pattern, burstCount 4 - not a simple ratio); Bulldog 10 -> 6.3157 (ADS 3-round burst, burstCount 3); Guardian 5.25 -> 5.25 (unchanged); Ares 13 -> 13 (unchanged); Odin 12 -> 15.6 (ADS is FASTER - spin-up bypass); Operator 0.6 -> 0.6 (unchanged, wiki '100%'); Marshal 1.5 -> 1.2 (80%); Outlaw 2.75 -> 2.75 (unchanged).",
+      "sourceUrls": [
+        "https://valorant-api.com/v1/weapons",
+        "https://wiki.playvalorant.com/en-us/Phantom"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Store hip and ADS fire rates per weapon. Do NOT apply a blanket 90% rule - Stinger/Bulldog ADS change burst structure and Odin ADS is faster. Phantom 11 -> 9.9 confirmed as the mandate example."
+    },
+    {
+      "claim": "Completeness check: weapons list used by the app matches the current arsenal (as of patch 13.10).",
+      "verdict": "corrected",
+      "found": "A new rifle, the Warden (2,900 credits), was added in patch 13.06 (Season 2026) and is absent from the build mandate's weapon list. It has a 2x ADS zoom (datamine adsStats.zoomMultiplier 2.0; wiki 'Alt Fire - Aim Down Sights, Zoom 2x') with unchanged fire rate 6.5 rounds/sec and 76% move speed while ADS. Any AimCorrector weapon DB must include it or the calculator will silently drop a meta-relevant rifle.",
+      "sourceUrls": [
+        "https://wiki.playvalorant.com/en-us/Warden",
+        "https://valorant-api.com/v1/weapons"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Add Warden (zoom 2.0x, ADS fire rate unchanged) to the app's weapon data and to the Scope Calibration Wizard's weapon roster."
+    }
+  ],
+  "notes": "Sources and trust: valorant-api.com is the community-standard datamine of live game files (its asset URLs in the response reference release-13.10, tying the data to the current patch); wiki.playvalorant.com is a community-run VALORANT wiki (operated by Weird Gloop, NOT owned by Riot) that tracks patch-by-patch update history and was used as the second independent source per weapon claim where reachable. Fandom (valorant.fandom.com) and raw Reddit pages returned HTTP 403 to automated fetches on 2026-11-17; Reddit claims were therefore cited from search-indexed thread text (titles/quoted comments). Marshal pre-2.03 value of 2.5x is a source disagreement resolved by dated patch history, not an error in either source group.",
+  "patchUsed": "13.10"
+}

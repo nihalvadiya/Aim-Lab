@@ -1,0 +1,34 @@
+{
+  "id": "15-constants",
+  "claims": [
+    { "claim": "Every constant in PART B and PART C (trial counts, thresholds, percentages) is a STARTING DEFAULT, not a verified truth, and must be validated by simulation per PART B section 15.", "verdict": "unresolved", "found": "Constants inventory compiled; none validated by simulation yet (the simulator does not exist before Milestone 5-7).", "sourceUrls": [], "retrievedAt": "2026-11-17", "patch": "13.10", "action": "Ship as documented defaults from the prompt; validate by simulation in the solver milestone (PART B 16 step 7); record any change in docs/CHANGELOG.md. Never hand-edit the prompt." }
+  ],
+  "inventory": [
+    { "constant": "Stage 1 valid trials per direction per distance bucket", "value": ">=40 (PART B 6)" },
+    { "constant": "Stage 1 amended trials per direction per bucket (E7)", "value": ">=20 (240/condition, ~18 min for three conditions)" },
+    { "constant": "Bias declaration rule (PART B 7, E11)", "value": "n >= 30 pooled per direction per condition after exclusions + 95% CI excluding zero" },
+    { "constant": "Stage 1 angular offsets", "value": "{10, 20, 35, 55, 80, 110} degrees, both sides, small random pitch offset" },
+    { "constant": "Stage 2 offsets", "value": "1-6 degrees" },
+    { "constant": "Stage 3 tracking", "value": "3 speeds x 3 distances, constant-velocity strafes" },
+    { "constant": "Bracketing search spread (PART B 8.3)", "value": "+/-15% cm/360" },
+    { "constant": "First solver update damping (B 8.2, E6)", "value": "0.5" },
+    { "constant": "Candidate formula (E6)", "value": "cm360_new = cm360_old x (1 + gain)" },
+    { "constant": "Convergence criterion (B 8.6)", "value": "two consecutive updates differ < 1.5% cm/360 AND A/B supports candidate" },
+    { "constant": "Composite weights (B 8.3)", "value": "stored in config, shown to user; starting weights unverified" },
+    { "constant": "Reaction-trial pacing (E7)", "value": "1.5 s per trial, starting default" },
+    { "constant": "Block cap (B 6)", "value": "~90 seconds" },
+    { "constant": "Session cap (B 6, E7)", "value": "25 minutes, user-set" },
+    { "constant": "Warm-up block", "value": "unscored, precedes Stage 1 in every session" },
+    { "constant": "Sensor saturation guard (B 5.4)", "value": "exclude trials > 80% of 220 IPS (= 176 IPS)" },
+    { "constant": "CPI audit deviation threshold (B 3.2)", "value": "2%; above it all calculations use measured CPI" },
+    { "constant": "Mis-click definition (E11)", "value": "click before any movement within 100 ms of spawn" },
+    { "constant": "Bias thresholds (E13)", "value": "precise < 0.15 target radii (CI includes 0); slight 0.15-0.5; clear > 0.5" },
+    { "constant": "Hit flash duration (B 12.4)", "value": "60 ms" },
+    { "constant": "Verdict reveal duration (B 13)", "value": "< 1.2 s, skippable" },
+    { "constant": "UI micro-motion duration (B 13)", "value": "120-220 ms" },
+    { "constant": "Core math (yaw, formulas, FOV 103@16:9)", "value": "see items 1-3; confirmed/community-verified, not contradicting core math" },
+    { "constant": "Time-to-first-arrival radius (B 7)", "value": "within 2x target radius" },
+    { "constant": "Scope wizard fit gate (B 1.5, E3)", "value": "model must fit measurements within 1% else fit free scale factor (Model C)" }
+  ],
+  "notes": "Per A.2 item 15 all of the above are starting defaults for simulation validation. Validation target: solver recovery +/-2% on synthetic +8%/-8% players (E6/E16)."
+}

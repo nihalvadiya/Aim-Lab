@@ -1,0 +1,50 @@
+{
+  "id": "04-sens-precision",
+  "verifiedOn": "2026-11-17",
+  "currentPatch": "13.10",
+  "claims": [
+    {
+      "claim": "Valorant in-game sensitivity field accepts ~3 decimal places; typing more digits is rounded/truncated rather than stored in full.",
+      "verdict": "confirmed",
+      "found": "Multiple independent community reports agree the in-game input resolves to 3 decimal places (e.g. 0.151 vs 0.151538); values typed beyond 3 decimals are rounded on commit. Riot has never published a precision spec, so this is community-verified, not official. Related: legacy behavior (2020-2021) allowed 6 decimals via RiotUserSettings.ini (%LOCALAPPDATA%\\VALORANT\\Saved\\Config); as of ~2022 the game clamps even 6-digit ini entries back to 3 decimals after relaunch (thread title: 'Why did they remove 6 digit sensitivity?').",
+      "sourceUrls": [
+        "https://www.reddit.com/r/VALORANT/comments/kfo0rl/does_valorant_senstiivty_detect_more_than_3/",
+        "https://www.reddit.com/r/VALORANT/comments/fxwjey/how_do_i_convert_my_csgo_sens_to_valorant/",
+        "https://www.reddit.com/r/VALORANT/comments/hnhs5l/csgo_sensitivity_to_valorant_for_the_ones_with/",
+        "https://www.reddit.com/r/VALORANT/comments/s9fx64/why_did_they_remove_6_digit_sensitivity/",
+        "https://www.reddit.com/r/ValorantTechSupport/comments/1mg28hi/i_noticed_input_inconsistencies_in_valorant/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Treat 3 decimals (e.g. 0.151) as the storage precision. The AimCorrector should generate and write sensitivity values rounded to 3 decimals so what we show matches what the game stores; do not rely on 6-decimal ini writes (community reports say they are truncated on relaunch)."
+    },
+    {
+      "claim": "Min and max allowed values of the main sensitivity field.",
+      "verdict": "unresolved",
+      "found": "No authoritative source (Riot or consistent community documentation) states the exact min/max. One guide (Mobalytics, undated) lists 'max 10' for both Aim sensitivity and Scoped Sensitivity Multiplier; a converter site (sensconverter.vercel.app) lists '0.01-10' but that appears to be its own field convention, not the game's. A Riot patch note (10.10) changing a min value 0.5 -> 0.001 applies to Settings > Controls > Movement / Walk-Run Threshold, NOT mouse sensitivity - do not conflate. Community anecdotes show very low values (e.g. 0.001-scale) have been used, but the floor was not directly corroborated.",
+      "sourceUrls": [
+        "https://mobalytics.gg/blog/valorant/pro-settings-mouse-sensitivity-keybinds-crosshair-graphics/",
+        "https://sensconverter.vercel.app/games/valorant",
+        "https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-10-10"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Mark min/max as unverified. In-app safe clamp: accept 0.001-10.0 for the sensitivity we write and validate in the actual client (type boundary values, re-open settings, confirm persistence) before shipping."
+    },
+    {
+      "claim": "Same precision/range questions for 'ADS Sensitivity Multiplier' and 'Scoped Sensitivity Multiplier' fields.",
+      "verdict": "unresolved",
+      "found": "Precision: the same numeric-entry field type is used and community sensitivity-conversion practice treats all three fields identically (3-decimal style values such as 0.908 / 0.870 / 0.815 are routinely typed in and persist); no separate precision spec exists. Range/defaults: default 1.0 confirmed for both (see item 05), but exact slider min/max limits were NOT found in any source; the '0.1-5.0' hypothesis in the build mandate found no corroboration. A settings-profile database (settings.gg) routinely stores values like 0.6-1.575 for these fields.",
+      "sourceUrls": [
+        "https://www.reddit.com/r/ValorantTechSupport/comments/1mg28hi/i_noticed_input_inconsistencies_in_valorant/",
+        "https://settings.gg/user/1325675053/valorant",
+        "https://www.reddit.com/r/VALORANT/comments/1dbsqan/hey_chat_i_play_at_1500_dpi_is_thissensitivity/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Do not hard-code a '0.1-5.0' range claim. Write values in the empirically-safe 0.3-2.0 operating band, round to 3 decimals, and verify boundaries manually in the client."
+    }
+  ],
+  "notes": "Current patch at verification: 13.10 (released 2026-11-10). No dedicated Riot support article documenting sensitivity field precision or value ranges was found (searched support.riotgames.com catalog). All precision claims are community-report based and consistent across at least three independent threads spanning 2020-2026. Rounding direction (floor vs round-to-nearest at 3rd decimal) was not resolved; converter guides instruct 'round the 3rd decimal', which is the assumption we adopt.",
+  "patchUsed": "13.10"
+}

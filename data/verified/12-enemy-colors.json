@@ -1,0 +1,35 @@
+{
+  "id": "12-enemy-colors",
+  "verifiedAt": "2026-11-17",
+  "claims": [
+    {
+      "claim": "VALORANT has four enemy highlight color options: Red (default), Purple (Tritanopia), Yellow (Deuteranopia), Yellow (Protanopia), configurable under Settings > General > Accessibility > Enemy Highlight Color",
+      "verdict": "confirmed",
+      "found": "Multiple independent sources with Riot Games screenshots agree on exactly these four options and the settings path (Esc/gear > Settings > General tab > Accessibility section > Enemy Highlight Color dropdown). Red is default; Purple targets tritanopia (blue-yellow color blindness); the two Yellows target deuteranopia and protanopia (red-green color blindness). Dotesports (2022-02-07), esports.gg (2023-07-06), bo3.gg (2026-02-15), thespike.gg (2023-04-03), esports.net (2024-08-02), talkesport (2024-12-15), theglobalgaming (2022-09-04) all list the identical four items. An academic accessibility paper (Academia.edu figure caption) independently describes: protanopia/deuteranopia selections change outline red->yellow, tritanopia -> purple. Riot's own support FAQ (support.riotgames.com/en-us/valorant/gameplay/valorant-ui-settings-faq) covers settings taxonomy; the option list itself was verified via community documentation since Riot does not publish a dedicated page enumerating the four colors.",
+      "sourceUrls": [
+        "https://dotesports.com/valorant/news/how-to-change-enemy-highlight-color-in-valorant",
+        "https://esports.gg/news/valorant/how-to-change-enemy-color-in-valorant/",
+        "https://bo3.gg/valorant/articles/how-to-change-enemy-colors-in-valorant",
+        "https://www.thespike.gg/valorant/tips/how-to-change-enemy-color-in-valorant",
+        "https://support.riotgames.com/en-us/valorant/gameplay/valorant-ui-settings-faq",
+        "https://www.academia.edu/figures/34289302/figure-2-in-both-games-valorant-and-league-of-legends-only"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Use the four named options ('Red (Default)', 'Purple (Tritanopia)', 'Yellow (Deuteranopia)', 'Yellow (Protanopia)') as the canonical set in the app's color-awareness mapping."
+    },
+    {
+      "claim": "Exact RGB values of the four enemy highlight outlines",
+      "verdict": "unresolved",
+      "found": "Riot does not publish RGB values for the outline colors (no official support/patch-note page states them). Community data is thin and low-reliability: the only numeric community values found are HSV/RGB detection ranges from a cheat-bot forum thread (unknowncheats.me, 2024-06-30) — e.g. purple outline approx RGB(101,255,208)/(184,254,219) bounds and yellow approx RGB(255,140,24)/(254,169,84)-(254,189,124) bounds — but these are HSV-range bounds for vision bots, NOT the exact rendered outline color, and are unverified against the live game. crosshair-color sites (gamertweak, flank.gg, gamerpapers) list crosshair hexes only, unrelated to the enemy outline. Treat any precise RGB for the outlines as approximate and unverified; the appearance also varies with post-processing/motion of the outline shader.",
+      "sourceUrls": [
+        "https://www.unknowncheats.me/forum/valorant/645045-valorant-yellow-rgb-values.html",
+        "https://support.riotgames.com/en-us/valorant/gameplay/valorant-ui-settings-faq"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "If pixel-color detection is planned, calibrate from screenshots captured on the user's own machine at runtime (settings-driven hue-range detection around yellow/purple/red) rather than hardcoding constants. Do not ship the unknowncheats values as facts."
+    }
+  ],
+  "notes": "Two distinct yellows exist (Deuteranopia vs Protanopia variants) — sources note they look near-identical to non-colorblind players. Community consensus ranks Yellow (Deuteranopia) as highest-visibility (esports.net 2024-08-02; setup.gg), useful as a default recommendation only."
+}

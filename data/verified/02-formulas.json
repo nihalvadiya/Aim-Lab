@@ -1,0 +1,84 @@
+{
+  "id": "02-formulas",
+  "claims": [
+    {
+      "claim": "cm_per_360 = (360 x 2.54) / (DPI x sens x 0.07)  [== 914.4 / (DPI x sens x 0.07) == 13062.86 / (DPI x sens)]",
+      "verdict": "confirmed",
+      "found": "Formula matches every independent calculator checked, to the rounding shown: AimHub.gg table: 0.3@800=54.4, 0.4@800=40.8, 0.5@800=32.7, 0.6@800=27.2, 0.4@1600=20.4, 0.3@400=108.9, 0.5@400=65.3 (formula gives 54.43/40.82/32.66/27.21/20.41/108.86/65.31 - all match). SensitivityMatch table @800 DPI: 0.2=81.6, 0.3=54.4, 0.4=40.8, 0.5=32.7, 0.6=27.2 - all match. AimFinder.pro: 0.35@800=46.7 (formula 46.653). clip.dor.gg worked example: 800x0.35 = 914.4/19.6 = 46.65. MouseTester.io: 0.486@800=33.6 (formula 33.598). mouse-sensitivity.com recommended ranges (20-80 cm/360 -> 0.204-0.816 @800 DPI) satisfy the same equation exactly (13062.86/(800*80)=0.204, 13062.86/(800*20)=0.816). Formula is also printed verbatim by textfizz, Gear Geeks, AimHub, SensitivityMatch, MouseTester.io, sensconverters, DOR.",
+      "sourceUrls": [
+        "https://aimhub.gg/en/sensitivity-calculator/valorant",
+        "https://sensitivitymatch.com/mouse-sensitivity-converter/valorant",
+        "https://aimfinder.pro/guides/valorant-sensitivity-guide",
+        "https://www.mouse-sensitivity.com/n/valorant",
+        "https://mousetester.io/sensitivity/valorant",
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-range",
+        "https://geargeeksgaming.com/tools/sensitivity-converter",
+        "https://sensconverters.com/valorant-sens-converter"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Implement as written. Note calculators display 1 decimal in cm; keep full precision internally."
+    },
+    {
+      "claim": "sens = (360 x 2.54) / (DPI x 0.07 x cm_per_360)  [inverse of the cm/360 formula]",
+      "verdict": "confirmed",
+      "found": "Algebraic inverse of the confirmed cm/360 formula; verified through converter outputs that solve for sens: zeroutil.com converter math (sensB = sensA * yawA / yawB) and worked example CS2 2.0 -> Valorant 0.628571 (= 2.0 * 0.022/0.07); sensconverters.com: CS2 1.25 -> Valorant 0.393 'exact 0.39286'; AimFinder: Valorant = CS2 x 0.3143 (= 0.022/0.07); mouse-sensitivity.com 20-80 cm/360 -> 0.408-1.633 @400 DPI, which is exactly 13062.86/(DPI*cm360). Multiple calculators state 'cm/360 = 914.4 / (DPI x sens x 0.07)' and solve for sens equivalently.",
+      "sourceUrls": [
+        "https://zeroutil.com/blog/sensitivity-conversion-yaw-constants",
+        "https://sensconverters.com/valorant-sens-converter",
+        "https://aimfinder.pro/guides/valorant-sensitivity-guide",
+        "https://www.mouse-sensitivity.com/n/valorant",
+        "https://textfizz.com/guides/valorant-sensitivity-guide/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Implement as written for the 'target cm/360 -> recommended sens' feature. Round output to 3 decimals (Valorant accepts 3 decimals in the settings menu, per sensconverters/AimHub)."
+    },
+    {
+      "claim": "eDPI = DPI x sens",
+      "verdict": "confirmed",
+      "found": "Stated identically by Riot-adjacent esports media and all calculator sites: Dot Esports ('eDPI stands for Effective Dots Per Indch... multiply the sensitivity by the DPI'), 1v9.gg ('eDPI = mouse DPI x Sensitivity: Aim. 800 DPI x 0.35 = 280 eDPI'), esportnow.gg, textfizz, AimFinder, DOR. Example: 800x0.35=280, 800x0.4=320, 400x0.6=240 - consistent everywhere.",
+      "sourceUrls": [
+        "https://dotesports.com/valorant/news/best-valorant-sensitivity-settings-dpi",
+        "https://1v9.gg/blog/best-valorant-sensitivity-settings",
+        "https://esportnow.gg/valorant/news/best-valorant-mouse-sensitivity-settings-how-to-find-the-right-edpi-and-dpi",
+        "https://aimfinder.pro/guides/valorant-sensitivity-guide",
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-settings"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Implement as written. eDPI is Valorant-internal only (not comparable across games) - do not use it for cross-game conversion."
+    },
+    {
+      "claim": "degrees_per_count = 0.07 x sens",
+      "verdict": "confirmed",
+      "found": "Stated verbatim by Gear Geeks ('degrees per count = yaw x sensitivity') and AimHub ('At 800 DPI, sensitivity 0.5 gives 0.035 degrees per count' = 0.07x0.5). Consistent with mousetester.io, rigpolice, winrogames, senslab definitions of yaw.",
+      "sourceUrls": [
+        "https://geargeeksgaming.com/tools/sensitivity-converter",
+        "https://aimhub.gg/en/sensitivity-calculator/valorant",
+        "https://mousetester.io/sensitivity/valorant",
+        "https://rigpolice.com/mouse/sensitivity"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Implement as written; useful for the app's 'how far does one count turn me' display."
+    },
+    {
+      "claim": "Golden value: 800 DPI x 0.35 sens = 46.65 cm/360 (280 eDPI)",
+      "verdict": "confirmed",
+      "found": "Formula output: 914.4 / (800 x 0.35 x 0.07) = 914.4 / 19.6 = 46.653 cm; eDPI = 800x0.35 = 280. Calculator cross-checks: clip.dor.gg calculator page prints exactly 914.4/19.6 = 46.65 for 800x0.35; AimFinder.pro gives 46.7 cm (rounded) for 280 eDPI using cm/360 = 13062.86/(DPI x sens); 1v9.gg and esportnow.gg independently recommend 800 DPI x 0.35 = 280 eDPI as the baseline, and 1v9's own eDPI arithmetic (280) matches. Additional test pairs verified against calculator outputs: (1600, 0.4) -> formula 20.41 vs AimHub 20.4 cm; (800, 0.6) -> formula 27.21 vs AimHub/SensitivityMatch/sensconverters 27.2 cm. Pair (400, 0.49): formula 66.65 cm - no calculator published this exact pair; it is bracketed by AimHub's 0.4@400=81.6 and 0.5@400=65.3 and consistent with mouse-sensitivity.com's 400-DPI range (66.65 is within its 20-80 cm/360 band), so verified indirectly.",
+      "sourceUrls": [
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-range",
+        "https://aimfinder.pro/guides/valorant-sensitivity-guide",
+        "https://1v9.gg/blog/best-valorant-sensitivity-settings",
+        "https://aimhub.gg/en/sensitivity-calculator/valorant",
+        "https://sensitivitymatch.com/mouse-sensitivity-converter/valorant",
+        "https://www.mouse-sensitivity.com/n/valorant"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.06",
+      "action": "Use 46.65 cm/360 / 280 eDPI as the app's default recommended profile. Register the three fully-verified pairs ((800,0.35)->46.65, (1600,0.4)->20.41, (800,0.6)->27.21) as unit tests; treat (400,0.49)->66.65 as a formula-only assertion."
+    }
+  ],
+  "notes": "Verification method limitation: gamingsmart.com and most interactive calculators compute client-side in JavaScript, so their outputs could not be extracted via HTTP fetch; verification relied on calculators that publish static reference tables or worked examples (AimHub, SensitivityMatch, MouseTester.io, AimFinder, mouse-sensitivity.com recommended ranges, clip.dor.gg, sensconverters). All independent sources agree with the claimed formulas to displayed precision; zero disagreements found. aiming.pro and rjqf/clash.gg calculators were not reachable/evaluable and are not cited."
+}

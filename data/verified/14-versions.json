@@ -1,0 +1,110 @@
+{
+  "id": "14-versions",
+  "verifiedAt": "2026-11-17",
+  "claims": [
+    {
+      "claim": "Electron current stable",
+      "verdict": "confirmed",
+      "found": "npm registry /electron/latest: version '45.3.3'. Major 45 went stable 2026-10-21 with Chromium 156.0.8078.48, Node v24.22.0, V8 15.6 (Electron blog). npm engines: node >= 22.12.0. Electron supports the latest three stable majors (42.x end-of-support).",
+      "sourceUrls": [
+        "https://registry.npmjs.org/electron/latest",
+        "https://www.electronjs.org/blog/electron-45-0"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "devDependency \"electron\": \"45.3.3\""
+    },
+    {
+      "claim": "Three.js current release series",
+      "verdict": "confirmed",
+      "found": "npm registry /three/latest: version '0.187.0' — the current series is 0.18x (r187). No engines/peer constraints; dependency-free, works standalone in the Electron renderer (ships ESM builds).",
+      "sourceUrls": [
+        "https://registry.npmjs.org/three/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "dependency \"three\": \"0.187.0\"; import as ES module in the renderer with Vite bundling."
+    },
+    {
+      "claim": "TypeScript current stable",
+      "verdict": "confirmed",
+      "found": "npm registry /typescript/latest: version '7.0.2', engines node >=16.20.0. This is the native (Go-based) TypeScript 7 line — the package's platform-specific optionalDependencies (@typescript/typescript-win32-x64, -linux-arm64, etc.) confirm the compiler is now shipped as prebuilt native binaries. (Context note: the long-standing 5.x JS-based line continues in parallel as typescript@5.x; 'latest' resolves to 7.0.2 as of 2026-11-17.)",
+      "sourceUrls": [
+        "https://registry.npmjs.org/typescript/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "If tooling assumes the classic tsc (tsconfig quirks, API consumers), pin \"typescript\": \"~5.9\" style choice is safer for the build toolchain; otherwise adopt 7.0.2 after checking electron-vite/vite-plugin typecheck compatibility."
+    },
+    {
+      "claim": "Vite current stable and Electron integration path",
+      "verdict": "confirmed",
+      "found": "npm registry /vite/latest: version '8.3.8', engines node '^20.19.0 || >=22.12.0'. Notable: Vite 8 is rolldown-powered (dependencies include 'rolldown', 'lightningcss'; peerDeps include esbuild ^0.27||^0.28). Integration path: electron-vite latest is 6.0.0 with peerDependencies \"vite\": \"^6.0.0 || ^7.0.0 || ^8.0.0\" — so electron-vite 6 officially supports Vite 8; alternative is manual main/preload/renderer multi-config Vite. Node 22.12+ satisfies both Vite 8 and Electron 45's build-time engine (>=22.12.0).",
+      "sourceUrls": [
+        "https://registry.npmjs.org/vite/latest",
+        "https://registry.npmjs.org/electron-vite/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Use vite 8.3.8 + electron-vite 6.0.0 (or manual three-entry config). Prefer the app's custom protocol (secure:true) over file:// for renderer loading — also needed for pointerrawupdate's secure-context requirement."
+    },
+    {
+      "claim": "React current stable",
+      "verdict": "confirmed",
+      "found": "npm registry /react/latest: version '19.3.1' (React 19.x line; engines node >=0.10.0). Pair react-dom@19.3.1.",
+      "sourceUrls": [
+        "https://registry.npmjs.org/react/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "dependencies \"react\": \"19.3.1\", \"react-dom\": \"19.3.1\""
+    },
+    {
+      "claim": "better-sqlite3 current stable + Electron rebuild requirement",
+      "verdict": "confirmed",
+      "found": "npm registry /better-sqlite3/latest: version '13.2.0', engines node '>=22', single native dependency node-addon-api. It is a N-API native addon: when bundled in Electron it must be rebuilt/validated against Electron's ABI (Electron 45 = Electron ABI for Node 24.22/Chromium 156). Tooling: @electron/rebuild latest is 4.2.1 (engines node >=22.12.0); the old 'electron-rebuild' package (3.2.9) is deprecated on npm: 'Please use @electron/rebuild moving forward. There is no API change, just a package name change'. Electron builds of native modules typically need node-gyp with Electron headers (@electron/rebuild handles this).",
+      "sourceUrls": [
+        "https://registry.npmjs.org/better-sqlite3/latest",
+        "https://registry.npmjs.org/@electron/rebuild/latest",
+        "https://registry.npmjs.org/electron-rebuild/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "Do not use deprecated 'electron-rebuild'; use '@electron/rebuild': '^4.2.1'.",
+      "action": "dependency \"better-sqlite3\": \"13.2.0\"; run `npx @electron/rebuild -f -w better-sqlite3` after install / on electron upgrades; keep in asarUnpack / unpacked native module handling with electron-builder or Forge auto-unpack-natives."
+    },
+    {
+      "claim": "keytar is deprecated/archived; recommended alternative for Electron password storage",
+      "verdict": "confirmed",
+      "found": "keytar (npm latest 7.9.0, unchanged since ~2021) — its GitHub repository atom/node-keytar is marked 'Status: ARCHIVED' (Atom sunset Dec 2022; farewell issue atom/node-keytar#482 by t1m0thyj, Dec 15 2022). It builds against a fixed Node ABI set and has no Electron 45 prebuilds. Recommended alternatives, verified: (1) Electron's built-in safeStorage API (docs/api/safe-storage.md in electron/electron main) — main-process module using OS-provided crypto (macOS Keychain, Windows DPAPI, Linux Secret Service/basic_text fallback; selectable via getSelectedStorageBackend()); no native module to ship. IMPORTANT doc note fetched from docs: the synchronous API (isEncryptionAvailable/encryptString/decryptString) was removed in Electron 46 — use isAsyncEncryptionAvailable/encryptStringAsync/decryptStringAsync on Electron 46+; on 45.x the sync forms still exist. (2) @napi-rs/keyring — npm latest 2.1.2 — maintained Rust-backed system keychain bindings (direct keytar API replacement, prebuilt binaries; needs native-module unpacking in packaging). Multiple ecosystem migrations validate both paths (VS Code v1.80 moved SecretStorage to safeStorage; element-desktop PR #2227 migrated keytar->safeStorage 2025-04; e18e ecosystem issue #268 recommends @napi-rs/keyring as keytar replacement).",
+      "sourceUrls": [
+        "https://github.com/atom/node-keytar/",
+        "https://github.com/atom/node-keytar/issues/482",
+        "https://raw.githubusercontent.com/electron/electron/main/docs/api/safe-storage.md",
+        "https://registry.npmjs.org/@napi-rs/keyring/latest",
+        "https://code.visualstudio.com/updates/v1_80",
+        "https://github.com/element-hq/element-desktop/pull/2227",
+        "https://licensemanager.dev/blog/electron-safestorage-vs-keytar"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "Mandate's fear of keytar is confirmed: repo ARCHIVED. Recommendation: use safeStorage.",
+      "action": "RECOMMENDATION: Electron safeStorage for the Anthropic API key (no native module, encrypted at rest via DPAPI/Keychain/Secret Service): guard isEncryptionAvailable(), call after app 'ready', store ciphertext in userData, and on Linux check getSelectedStorageBackend() !== 'basic_text'. Fall back to @napi-rs/keyring@^2.1.2 only if the secret must outlive app-data deletion. Never use localStorage/electron-store for secrets."
+    },
+    {
+      "claim": "Mutual compatibility summary",
+      "verdict": "confirmed",
+      "found": "Cross-checks from the fetched metadata: (a) Electron 45.3.3 engines node >=22.12.0; Vite 8.3.8 engines '^20.19.0 || >=22.12.0'; @electron/rebuild 4.2.1 engines >=22.12.0; better-sqlite3 13.2.0 engines node >=22 — all satisfiable by Node 22.12+ (or 24.x). (b) electron-vite 6.0.0 peerAccepts vite ^6||^7||^8 → Vite 8.3.8 OK. (c) three 0.187.0 is pure JS/ESM, no native interaction with Electron — works standalone behind Vite in the renderer. (d) better-sqlite3 13.2.0 is the only native addon in the set → the only one needing @electron/rebuild against electron 45.x's ABI; note @anthropic-ai/sdk 1.9.0 peer zod ^3.25||^4 is unrelated to Electron runtime and is a build-time-only peer.",
+      "sourceUrls": [
+        "https://registry.npmjs.org/electron/latest",
+        "https://registry.npmjs.org/vite/latest",
+        "https://registry.npmjs.org/electron-vite/latest",
+        "https://registry.npmjs.org/better-sqlite3/latest",
+        "https://registry.npmjs.org/@electron/rebuild/latest",
+        "https://registry.npmjs.org/three/latest"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Suggested package.json core set (fetched 2026-11-17): electron 45.3.3 (dev), three 0.187.0, react 19.3.1 + react-dom 19.3.1, typescript 7.0.2 (or ~5.9 conservative), vite 8.3.8, electron-vite 6.0.0, better-sqlite3 13.2.0, @electron/rebuild 4.2.1 (dev), @anthropic-ai/sdk 1.9.0."
+    }
+  ],
+  "notes": "All version numbers were read from registry.npmjs.org/<pkg>/latest (exact 'version' fields quoted above) on 2026-11-17; runtime stack details from electronjs.org blog. TS 7.0.2 note about the native Go line is contextual (npm metadata shows only the platform-binary optional deps); verify tsconfig/—build compatibility of build plugins before switching."
+}

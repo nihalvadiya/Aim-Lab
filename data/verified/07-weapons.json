@@ -1,0 +1,342 @@
+{
+  "meta": {
+    "item": "Phase 0 - Item 7: weapon stats verification",
+    "generatedAt": "2026-11-17",
+    "currentPatch": "13.10",
+    "patchSource": "https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-13-10 (published 2026-11-10, latest as of 2026-11-17)",
+    "primarySource": "https://valorant-api.com/v1/weapons (fetched 2026-11-17, HTTP 200; response body carries no version/timestamp field)",
+    "crossCheckSource": "https://valorant.fandom.com wiki weapon pages (Operator, Marshal, Outlaw, Vandal, Phantom, Spectre, Ghost) via api.php?action=parse, fetched 2026-11-17",
+    "notes": [
+      "valorant-api fireRate field is ROUNDS PER SECOND: Vandal 9.75, Phantom 11, Spectre 13.333, Ghost 6.75, Operator 0.6, Marshal 1.5, Outlaw 2.75 - all confirmed against fandom wiki infoboxes which state 'rounds/sec' explicitly.",
+      "valorant-api firstBulletAccuracy is the 1st-shot spread cone angle in DEGREES (higher = more error), NOT a boolean 'has first-shot accuracy'. Matches fandom '1st Shot Spread' table values exactly for all 7 weapons. -1 = no value (sniper ADS: perfectly accurate standing still).",
+      "valorant-api does NOT expose scopeStats (no zoom transition durations, no second zoom level for dual-zoom). Zoom values recorded here come from adsStats.zoomMultiplier (level-1 ADS zoom) and the fandom wiki.",
+      "Damage values from valorant-api are pre-rounding floats; the game/wiki round down to integers (e.g. Ghost 30-50m leg 21.25 -> 21).",
+      "Ghost leg damage at 0-30m: API 25.5 (rounds down to 25), wiki shows 25. API exact value kept here."
+    ]
+  },
+  "weapons": [
+    {
+      "name": "Vandal",
+      "uuid": "9c82e19d-4575-0200-1a81-3eacf00cf872",
+      "fireMode": "Automatic",
+      "fireRateRps": 9.75,
+      "magazine": 25,
+      "reloadSeconds": 2.5,
+      "equipSeconds": 1.0,
+      "equipSecondsAlt": { "fast": 0.6, "instant": 0.2 },
+      "cost": 2900,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 0.25,
+        "adsSpreadDeg": 0.157,
+        "behaviour": "No gun in Valorant is pixel-perfect on the first shot except snipers in ADS/standing; 0.25 deg is the Vandal's standing first-shot error cone. Crouch multiplier x0.84 (0.25->0.21).",
+        "source": "valorant-api firstBulletAccuracy 0.25 / adsStats.firstBulletAccuracy 0.1575; fandom Vandal spread table 0.25/0.157"
+      },
+      "maxSpreadDeg": { "primaryStanding": 1, "adsStanding": 1.02 },
+      "movementInaccuracyPenaltyDeg": { "crouchedMove": 0.8, "walking": 3, "running": 6, "airborne": 10 },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 160, "body": 40, "leg": 34 }
+      ],
+      "adsStats": { "zoomMultiplier": 1.25, "fireRateRps": 8.775, "runSpeedMultiplier": 0.76, "firstBulletAccuracyDeg": 0.1575 },
+      "scopeStats": { "type": "ADS (no scope)", "zoomTransitionDurationSeconds": null, "unverified": "zoom transition duration not exposed by valorant-api or fandom wiki" },
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.8,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Vandal (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "zoom transition duration", "exact spread-recovery timing per shot"]
+    },
+    {
+      "name": "Phantom",
+      "uuid": "ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a",
+      "fireMode": "Automatic",
+      "fireRateRps": 11.0,
+      "magazine": 30,
+      "reloadSeconds": 2.5,
+      "equipSeconds": 1.0,
+      "equipSecondsAlt": { "fast": 0.6, "instant": 0.2 },
+      "cost": 2900,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 0.2,
+        "adsSpreadDeg": 0.11,
+        "behaviour": "First-shot error cone 0.2 deg standing; crouch x0.85 (0.2->0.17). Slightly tighter than Vandal but Vandal headshot kills at all ranges while Phantom does not.",
+        "source": "valorant-api firstBulletAccuracy 0.2 / adsStats.firstBulletAccuracy 0.11000001; fandom Phantom spread table 0.2/0.11"
+      },
+      "maxSpreadDeg": { "primaryStanding": 0.9, "adsStanding": null },
+      "movementInaccuracyPenaltyDeg": { "crouchedMove": 0.8, "walking": 3, "running": 6, "airborne": 10 },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 20, "head": 156, "body": 39, "leg": 33.15 },
+        { "rangeStartMeters": 20, "rangeEndMeters": 50, "head": 140, "body": 35, "leg": 29.75 }
+      ],
+      "adsStats": { "zoomMultiplier": 1.25, "fireRateRps": 9.9, "runSpeedMultiplier": 0.76, "firstBulletAccuracyDeg": 0.11000001 },
+      "scopeStats": { "type": "ADS (no scope)", "zoomTransitionDurationSeconds": null, "unverified": "zoom transition duration not exposed by valorant-api or fandom wiki" },
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.8,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Phantom (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "zoom transition duration", "exact spread-recovery timing per shot"]
+    },
+    {
+      "name": "Spectre",
+      "uuid": "462080d1-4035-2937-7c09-27aa2a5c27a7",
+      "fireMode": "Automatic",
+      "fireRateRps": 13.333,
+      "magazine": 30,
+      "reloadSeconds": 2.25,
+      "equipSeconds": 0.75,
+      "equipSecondsAlt": { "fast": 0.45, "instant": 0.15 },
+      "cost": 1600,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 0.4,
+        "adsSpreadDeg": 0.25,
+        "behaviour": "Looser first-shot cone than rifles; lowest movement inaccuracy penalties of the 7 (SMG class), accurate while moving.",
+        "source": "valorant-api firstBulletAccuracy 0.4 / adsStats.firstBulletAccuracy 0.25; fandom Spectre spread table 0.4/0.25"
+      },
+      "maxSpreadDeg": { "primaryStanding": 1.4, "adsStanding": 1.25 },
+      "movementInaccuracyPenaltyDeg": { "crouchedMove": 0.15, "walking": 1, "running": 2.5, "airborne": 10 },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 15, "head": 78, "body": 26, "leg": 22.1 },
+        { "rangeStartMeters": 15, "rangeEndMeters": 30, "head": 66, "body": 22, "leg": 18.7 },
+        { "rangeStartMeters": 30, "rangeEndMeters": 50, "head": 60, "body": 20, "leg": 17 }
+      ],
+      "adsStats": { "zoomMultiplier": 1.15, "fireRateRps": 11.9997, "runSpeedMultiplier": 0.76, "firstBulletAccuracyDeg": 0.25 },
+      "scopeStats": { "type": "ADS (no scope)", "zoomTransitionDurationSeconds": null, "unverified": "zoom transition duration not exposed by valorant-api or fandom wiki" },
+      "wallPenetration": "Low",
+      "runSpeedMultiplierEquipped": 0.85,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Spectre (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "zoom transition duration", "exact spread-recovery timing per shot"]
+    },
+    {
+      "name": "Ghost",
+      "uuid": "1baa85b4-4c70-1284-64bb-6481dfc3bb4e",
+      "fireMode": "SemiAutomatic",
+      "fireRateRps": 6.75,
+      "magazine": 13,
+      "reloadSeconds": 1.5,
+      "equipSeconds": 0.75,
+      "equipSecondsAlt": { "fast": 0.45, "instant": 0.15 },
+      "cost": 500,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 0.3,
+        "adsSpreadDeg": null,
+        "behaviour": "No ADS mode; 0.3 deg standing first-shot cone, crouch multiplier x0.75.",
+        "source": "valorant-api firstBulletAccuracy 0.3; fandom Ghost infobox spread=0.3 deg"
+      },
+      "maxSpreadDeg": { "primaryStanding": null },
+      "movementInaccuracyPenaltyDeg": null,
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 30, "head": 105, "body": 30, "leg": 25.5 },
+        { "rangeStartMeters": 30, "rangeEndMeters": 50, "head": 87.5, "body": 25, "leg": 21.25 }
+      ],
+      "adsStats": null,
+      "scopeStats": { "type": "none", "zoomTransitionDurationSeconds": null },
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.85,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Ghost (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "movement inaccuracy penalty values (fandom publishes no per-sidearm movement table)", "exact spread-recovery timing per shot"]
+    },
+    {
+      "name": "Operator",
+      "uuid": "a03b24d3-4319-996d-0f8c-94bbfba1dfc7",
+      "fireMode": "SemiAutomatic",
+      "fireRateRps": 0.6,
+      "magazine": 5,
+      "reloadSeconds": 3.7,
+      "equipSeconds": 1.5,
+      "equipSecondsAlt": { "fast": 0.9, "instant": 0.5 },
+      "cost": 4700,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 5,
+        "adsSpreadDeg": 0,
+        "behaviour": "Hipfire extremely inaccurate (5 deg cone, no max-spread growth). ADS/scoped standing = perfect accuracy (0 deg, API adsStats.firstBulletAccuracy = -1 i.e. not applicable). Crouch hipfire multiplier x0.9 (5->4.5).",
+        "source": "valorant-api firstBulletAccuracy 5; fandom Operator spread table 5/4.5 hipfire, 0 ADS"
+      },
+      "maxSpreadDeg": { "primaryStanding": 5, "adsStanding": 0 },
+      "movementInaccuracyPenaltyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 15 },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 255, "body": 150, "leg": 120 }
+      ],
+      "adsStats": { "zoomMultiplier": 2.5, "fireRateRps": 0.6, "runSpeedMultiplier": 0.72, "firstBulletAccuracyDeg": -1 },
+      "scopeStats": {
+        "type": "Dual zoom scope",
+        "zoomLevels": [2.5, 5],
+        "zoomLevel1Source": "valorant-api adsStats.zoomMultiplier 2.5",
+        "zoomLevel2Source": "fandom wiki: 'Dual Zoom toggle between 2.5x and 5x' (valorant-api does not expose the 2nd level)",
+        "zoomTransitionDurationSeconds": null,
+        "unverified": "scope-in/transition duration not exposed by valorant-api nor published on fandom wiki"
+      },
+      "wallPenetration": "High",
+      "runSpeedMultiplierEquipped": 0.76,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Operator (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["scope transition duration", "recoil pattern (mostly irrelevant: single shot)", "exact spread-recovery timing"]
+    },
+    {
+      "name": "Marshal",
+      "uuid": "c4883e50-4494-202c-3ec3-6b8a9284f00b",
+      "fireMode": "SemiAutomatic",
+      "fireRateRps": 1.5,
+      "magazine": 5,
+      "reloadSeconds": 2.5,
+      "reloadPerBulletSeconds": 0.5,
+      "equipSeconds": 1.25,
+      "equipSecondsAlt": { "fast": 0.6, "instant": 0.2 },
+      "cost": 950,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 1,
+        "adsSpreadDeg": 0,
+        "behaviour": "Unusually accurate hipfire for a sniper (1 deg cone). Scoped standing = perfect accuracy (0 deg, API adsStats.firstBulletAccuracy = -1). Crouch multiplier x0.9 (1->0.9).",
+        "source": "valorant-api firstBulletAccuracy 1; fandom Marshal spread table 1/0.9 hipfire, 0 ADS"
+      },
+      "maxSpreadDeg": { "primaryStanding": 1, "adsStanding": 0 },
+      "movementInaccuracyPenaltyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 20 },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 202, "body": 101, "leg": 85.850006 }
+      ],
+      "adsStats": { "zoomMultiplier": 3.5, "fireRateRps": 1.2, "runSpeedMultiplier": 0.9, "firstBulletAccuracyDeg": -1 },
+      "scopeStats": {
+        "type": "Single zoom scope",
+        "zoomLevels": [3.5],
+        "zoomSource": "valorant-api adsStats.zoomMultiplier 3.5; fandom infobox zoom=3.5x; fandom update history 'Zoom magnification increased 2.5x >>> 3.5x'",
+        "zoomTransitionDurationSeconds": null,
+        "unverified": "scope-in/transition duration not exposed by valorant-api nor published on fandom wiki"
+      },
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.8,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Marshal (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["scope transition duration", "recoil pattern", "exact spread-recovery timing"]
+    },
+    {
+      "name": "Outlaw",
+      "uuid": "5f0aaf7a-4289-3998-d5ff-eb9a5cf7ef5c",
+      "fireMode": "SemiAutomatic",
+      "fireRateRps": 2.75,
+      "magazine": 2,
+      "reloadSeconds": 3.8,
+      "reloadPerBarrelSeconds": 2.3,
+      "equipSeconds": 1.25,
+      "equipSecondsAlt": { "fast": 0.6, "instant": 0.2 },
+      "cost": 2400,
+      "firstShotAccuracy": {
+        "hipfireSpreadDeg": 3.5,
+        "adsSpreadDeg": 0,
+        "behaviour": "Hipfire inaccurate (3.5 deg cone). Scoped standing = perfect accuracy (0 deg, API adsStats.firstBulletAccuracy = -1). Crouch multiplier x0.9 (3.5->3.15).",
+        "source": "valorant-api firstBulletAccuracy 3.5; fandom Outlaw spread table 3.5/3.15 hipfire, 0 ADS"
+      },
+      "maxSpreadDeg": { "primaryStanding": 3.5, "adsStanding": 0 },
+      "movementInaccuracyPenaltyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 20 },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 238, "body": 140, "leg": 119 }
+      ],
+      "adsStats": { "zoomMultiplier": 3.5, "fireRateRps": 2.75, "runSpeedMultiplier": 0.8, "firstBulletAccuracyDeg": -1 },
+      "scopeStats": {
+        "type": "Single zoom scope",
+        "zoomLevels": [3.5],
+        "zoomSource": "valorant-api adsStats.zoomMultiplier 3.5; fandom infobox zoom=3.5x",
+        "zoomTransitionDurationSeconds": null,
+        "unverified": "scope-in/transition duration not exposed by valorant-api nor published on fandom wiki"
+      },
+      "wallPenetration": "High",
+      "runSpeedMultiplierEquipped": 0.8,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Outlaw (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["scope transition duration", "recoil pattern", "exact spread-recovery timing"]
+    }
+  ],
+  "conflictResolutions": [
+    {
+      "conflict": "Vandal fire rate 9.25 vs 9.75 rps",
+      "resolved": "9.75 rps",
+      "winner": "valorant-api fireRate=9.75, confirmed by fandom Vandal infobox '9.75 rounds/sec / 585 rounds/min'",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Vandal"
+    },
+    {
+      "conflict": "Ghost magazine 15 vs 12 vs 13",
+      "resolved": "13",
+      "winner": "valorant-api magazineSize=13, confirmed by fandom Ghost infobox magazine=13 (reserve 39)",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Ghost"
+    },
+    {
+      "conflict": "Operator fire rate 0.75 vs 0.6 rps",
+      "resolved": "0.6 rps",
+      "winner": "valorant-api fireRate=0.6, confirmed by fandom Operator infobox '0.6 rounds/sec'. 0.75 appears only in dated third-party articles (e.g. Shacknews 2020-era guide).",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Operator"
+    },
+    {
+      "conflict": "Phantom damage falloff first band 0-15 m vs 0-20 m (head 156/140/124)",
+      "resolved": "Two bands: 0-20 m (156/39/33.15) and 20-50 m (140/35/29.75)",
+      "winner": "valorant-api damageRanges, confirmed by fandom Phantom TTK table 0-20 m / 20-50 m. The 3-band 156/140/124 layout is an older patch state and is obsolete.",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Phantom"
+    },
+    {
+      "conflict": "Spectre band 0-15 m",
+      "resolved": "Confirmed: 0-15 m (78/26/22.1), then 15-30 m (66/22/18.7), then 30-50 m (60/20/17)",
+      "winner": "valorant-api damageRanges, confirmed by fandom Spectre TTK table",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Spectre"
+    },
+    {
+      "conflict": "Ghost band 0-30 m",
+      "resolved": "Confirmed: 0-30 m (105/30/25.5), then 30-50 m (87.5/25/21.25)",
+      "winner": "valorant-api damageRanges, confirmed by fandom Ghost TTK table and infobox (30+ m falloff multiplier x0.833)",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Ghost"
+    },
+    {
+      "conflict": "Vandal/Operator 0-50 m falloff",
+      "resolved": "Confirmed: single band 0-50 m, no damage falloff (Vandal 160/40/34; Operator 255/150/120)",
+      "winner": "valorant-api damageRanges, confirmed by fandom TTK tables (single 0-50 m row)",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Vandal, /wiki/Operator"
+    },
+    {
+      "conflict": "Marshal zoom 2.5x vs 3.5x",
+      "resolved": "3.5x",
+      "winner": "valorant-api adsStats.zoomMultiplier=3.5; fandom Marshal infobox zoom=3.5x; fandom update history records 'Zoom magnification increased 2.5x >>> 3.5x' (the 2.5x value predates that buff). Marshal has a single zoom level.",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Marshal"
+    },
+    {
+      "conflict": "Phantom head damage 156/140/124 ranges",
+      "resolved": "156 (0-20 m) then 140 (20-50 m). No 124 band exists on current live values.",
+      "winner": "valorant-api damageRanges + fandom Phantom page",
+      "source": "https://valorant-api.com/v1/weapons + https://valorant.fandom.com/wiki/Phantom"
+    }
+  ],
+  "accuracyModelNotes": {
+    "source": "https://valorant.fandom.com/wiki/Weapons (overview section, 2026-11-17)",
+    "points": [
+      "Every gun's first shot has a spread cone (deg); only snipers (Guardian, Marshal, Outlaw, Operator) are 0 deg, and only in ADS/scoped mode while standing.",
+      "Spread grows from first-shot value to a per-gun max during continuous fire; recovers to first-shot value after a pause.",
+      "Movement adds an inaccuracy penalty on top (crouch-move < walk < run < airborne); penalties scale with acceleration, not absolute speed of buffs/slows.",
+      "Landing after being airborne adds +7 deg spread for 0.225 s (patch 1.09: binary state, 5->7 deg, 0.2->0.225 s).",
+      "Shooting while crouched multiplies spread down (per-gun multiplier, e.g. rifles x0.84-0.85, snipers x0.9, Ghost x0.75).",
+      "Global walk/run inaccuracy nerf in patch 9.10 (walk 2->3, run 5->6 for affected classes) is reflected in the per-weapon tables recorded above."
+    ]
+  }
+}

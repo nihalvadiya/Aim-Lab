@@ -1,0 +1,43 @@
+:root {
+  /* PART B 10.3 colour tokens (dark theme only at launch). */
+  --ink-950: #0a0d12;
+  --ink-900: #10151c;
+  --ink-800: #171e28;
+  --line: #232c39;
+  --text-1: #e8ecf2;
+  --text-2: #98a3b3;
+  --accent: #3dd6c6;
+  --signal-hit: #3ddc84;
+  --signal-over: #ffb020;
+  --signal-under: #4da3ff;
+  --signal-miss: #ff4d5e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ink-950);
+  color: var(--text-1);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  line-height: 1.4;
+}
+
+.app {
+  min-height: 100vh;
+  padding: 24px;
+}
+
+h1 {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 0 0 8px;
+}
+
+.status {
+  color: var(--text-2);
+  font-size: 14px;
+}

@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- tools/input-rate/index.html
+     Phase 0 item 11 (A.2 / E8 / E16) input-rate measurement page.
+     Measures, while the pointer is locked, the observed events-per-second for:
+       1. mousemove (frame-aligned; expect roughly refresh-rate, not 1000 Hz)
+       2. pointerrawupdate
+       3. pointerrawupdate expanded with getCoalescedEvents()
+     Load through an HTTP URL (secure context keeps pointerrawupdate firing on
+     Chromium >= 142) or serve via file:// (works on older Chromium; the page
+     reports both conditions itself).
+     Result of THIS environment's automated run: recorded in
+     docs/VERIFICATION_REPORT.md item 11. A physical-mouse result must be
+     produced before Stage 1 reliance on either event path.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>input-rate</title>
+<style>
+  body { background:#0A0D12; color:#E8ECF2; font:14px "JetBrains Mono",monospace; padding:24px; }
+  h1 { font:600 20px "Barlow Condensed",monospace; }
+  td { padding:4px 16px 4px 0; white-space:pre; }
+  .warn { color:#FFB020; }
+  .ok { color:#3DDC84; }
+  button { background:#171E28; color:#E8ECF2; border:1px solid #232C39; padding:8px 16px; }
+</style>
+</head>
+<body>
+<h1>input-rate measurement</h1>
+<p>Click, then move the mouse continuously for 5 s. Do not use automation: this measures the real device pipeline.</p>
+<button id="start">click to begin 5 s window</button>
+<table id="out"><tbody></tbody></table>
+<pre id="raw"></pre>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function row(label, value) {
+  const tr = document.createElement("tr");
+  const a = document.createElement("td"); a.textContent = label;
+  const b = document.createElement("td"); b.textContent = value;
+  tr.append(a, b); $("out").lastElementChild.append(tr);
+}
+const state = {
+  t0: 0, counting: false,
+  mm: 0, mm_coalesced: 0, raw: 0, raw_coalesced: 0, rawSampleCount: 0,
+  dx: 0, dy: 0,
+  tsFirst: 0, tsLast: 0,
+  hasRaw: false
+};
+addEventListener("mousemove", (e) => {
+  if (state.counting) {
+    state.mm++;
+    const ce = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    state.mm_coalesced += ce.length || 1;
+    state.dx += e.movementX; state.dy += e.movementY;
+  }
+});
+addEventListener("pointerrawupdate", (e) => {
+  state.hasRaw = true;
+  if (state.counting) {
+    state.raw++;
+    const ce = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    state.raw_coalesced += ce.length || 1;
+    if (ce.length) {
+      state.tsFirst = state.tsFirst || ce[0].timeStamp;
+      state.tsLast = ce[ce.length - 1].timeStamp;
+    }
+  }
+});
+$("start").addEventListener("click", () => {
+  document.body.requestPointerLock && document.body.requestPointerLock();
+  setTimeout(() => {
+    Object.assign(state, { t0: performance.now(), counting: true, mm: 0, mm_coalesced: 0, raw: 0, raw_coalesced: 0, dx: 0, dy: 0, tsFirst: 0, tsLast: 0 });
+    setTimeout(done, 5000);
+  }, 100);
+});
+function done() {
+  state.counting = false;
+  const dt = (performance.now() - state.t0) / 1000;
+  const dur = (state.tsLast && state.tsFirst) ? (state.tsLast - state.tsFirst) / 1000 : dt;
+  document.exitPointerLock && document.exitPointerLock();
+  const r = window.devicePixelRatio; // informational only
+  $("raw").textContent = JSON.stringify({ durationMeasured_s: +dt.toFixed(2), durationFromTimeStamps_s: +dur.toFixed(2) }, null, 1);
+  $("out").innerHTML = "<tbody></tbody>" + $("out").innerHTML;
+  row("mousemove events/s", Math.round(state.mm / dt) + (state.mm ? "" : "  (none counted)"));
+  row("  via getCoalescedEvents()/s", Math.round(state.mm_coalesced / dt));
+  row("pointerrawupdate events/s", state.hasRaw ? Math.round(state.raw / dt) : "0  — pointerrawupdate NOT delivered (blocked or unsupported)");
+  row("  via getCoalescedEvents()/s", state.hasRaw ? Math.round(state.raw_coalesced / dt) : "-");
+  row("net counts in window (dx, dy)", state.dx + ", " + state.dy);
+  const rate = state.raw_coalesced / dt;
+  const verdict = rate >= 800 ? "OK: full-rate samples appear delivered by pointerrawupdate+coalesced" : rate >= 100 ? "insufficient rate via pointerrawupdate; use mousemove coalesced path or investigate" : "no usable raw samples: check secure context + real mouse movement";
+  $("raw").textContent += "\nVERDICT: " + verdict + "  (devicePixelRatio reported: " + r + ")";
+}
+</script>
+</body>
+</html>

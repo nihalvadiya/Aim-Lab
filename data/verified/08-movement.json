@@ -1,0 +1,81 @@
+{
+  "id": "08-movement",
+  "verifiedAt": "2026-11-17",
+  "patch": "13.10",
+  "patchVerifiedVia": "https://playvalorant.com/en-us/news/game-updates (13.10 listed 2026-11-10; 13.09 published 2026-10-27)",
+  "claims": [
+    {
+      "claim": "Base run speed with a rifle equipped is 5.4 m/s (agents run at the same base speed regardless of agent; knife speed ~6.75 m/s)",
+      "verdict": "confirmed",
+      "found": "Rifle Run Speed = 5.4 m/sec on every rifle page of the VALORANT Wiki (Vandal, Phantom, Guardian, Warden; Classic/Sheriff also 5.4). Community measurements put knife run speed at ~6.75 m/s, and 6.75 x 0.8 (rifle multiplier) = 5.4 exactly. Community only; Riot does not publish absolute m/s.",
+      "sourceUrls": [
+        "https://wiki.playvalorant.com/en-us/Vandal",
+        "https://wiki.playvalorant.com/en-us/Warden",
+        "https://aimfinder.pro/guides/valorant-movement-and-tracking",
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-range"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use 5.4 m/s as run speed with rifle equipped; 6.75 m/s knife baseline."
+    },
+    {
+      "claim": "Walk speed is 2.7-3.0 m/s",
+      "verdict": "corrected",
+      "found": "Best current evidence puts walk speed HIGHER than the 2.7-3.0 claim: Riot's own 2020 stop-test labels walk as 61% of run speed (5.4 x 0.61 = ~3.3 m/s with rifle); the VALORANT Wiki (Unrated page gameplay section) says walking 'reduces their movement speed by 33%' (~3.6 m/s with rifle); community articles cite ~3.2 m/s (clip.dor.gg: 'Walk (Shift) 3.2 m/s. No official walk speed, so this is an approximation') and 'about half' of 6.75 (~3.4, AimFinder). Converging band: ~3.2-3.6 m/s with rifle equipped (~4.1 with knife). Riot publishes no absolute m/s value.",
+      "sourceUrls": [
+        "https://boostpirate.com/guides/valorant-movement-guide",
+        "https://wiki.playvalorant.com/en-us/Unrated",
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-range",
+        "https://aimfinder.pro/guides/valorant-movement-and-tracking"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use ~3.3 m/s walk speed with rifle (band 3.2-3.6). Flag in-app as approximate; do not present as official."
+    },
+    {
+      "claim": "Crouch speed (approx) has a known numeric value",
+      "verdict": "unresolved",
+      "found": "No published or reliably-measured crouch/crouch-walk speed in m/s was found. Qualitative evidence only: crouch-walk is slower than walk and is 'the slowest way to move' (community consensus, r/VALORANT; AimFinder describes crouch movement as 'crawl'). Run + crouch are the loudest/quietest tradeoffs per Riot's support page, which contains no numbers.",
+      "sourceUrls": [
+        "https://support-valorant.riotgames.com/hc/en-us/articles/4414682724755-Walking-Running-and-Crouching",
+        "https://aimfinder.pro/guides/valorant-movement-and-tracking",
+        "https://www.reddit.com/r/VALORANT/comments/1jei68k/im_new_to_valorant_why_does_everyone_get_mad_when"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Keep crouch speed parametric in the app. If a value is needed for display, use 'slower than walk' qualitatively or measure it in-game before shipping a number."
+    },
+    {
+      "claim": "Counter-strafe / stop timing: time from releasing movement keys until movement error decays enough for first-shot accuracy is roughly 100-400 ms depending on weapon",
+      "verdict": "confirmed",
+      "found": "BEST CURRENT EVIDENCE IS RIOT'S OWN, but 2020 and frame-rate-dependent. Tests by Riot designer Excal (Phantom), shared by Riot dev Classick on r/VALORANT in 2020 (via devtrackers.gg): counter-strafe from full run to walk-level accuracy (61% speed) 55 ms; to the low-speed 'dead zone' (25% speed) 104 ms; to full stop 160 ms. Release-keys/walk-key: 65 / 110 / 170 ms. Riot itself said frame-rate inconsistency makes these approximate. 'Weapon-dependent' stop timing was NOT found - stopping is speed-based and weapon-independent; weapon dependence exists only in the size of the error cone. The 27.5% accuracy deadzone comes from official patch 3.0 notes (all-weapon threshold, quoted by Alviran); BoostPirate's table rounds it to '25% dead zone' - minor discrepancy in band labels. 2026 community re-measurements: ~140 ms full stop at 120 FPS with counter-strafe saving at most ~33 ms (r/VALORANT, Aug 2026); older file-extraction simulation put counter-strafe advantage at 8-16 ms (r/VALORANT, 2023); a 2026 coaching guide frames it as 'first-bullet accuracy ~2 frames after a full plant; counter-strafe reaches it in 1-2 frames; natural deceleration 8-10 frames'. EXACT VALUE IS UNRESOLVED: Riot has not published newer timings, and movement values changed in patches 3.0 / 6.11 / 9.10 since 2020.",
+      "sourceUrls": [
+        "https://boostpirate.com/guides/valorant-movement-guide",
+        "https://turbosmurfs.gg/article/how-to-improve-aim-in-valorant",
+        "https://alviran.net/blog/valorant-movement-guide-2026",
+        "https://www.reddit.com/r/VALORANT/comments/10qqmht/psa_you_dont_need_to_counter_strafe",
+        "https://www.reddit.com/r/VALORANT/comments/1vej3k7/counterstrafing_in_valorant_is_extremely",
+        "https://www.switchbladegaming.com/valorant/aim-training-guide-2/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use Riot's 2020 numbers as the reference model (55/104/160 ms counter-strafe; 65/110/170 ms release; deadzone 27.5% of max speed) but label them approximate and 2020-era in-app. Practical first-shot-ready window: ~100-160 ms. 400 ms upper claim is not supported; no evidence of weapon-dependent stop time."
+    },
+    {
+      "claim": "Weapon-class run-speed modifiers exist (e.g. Operator equipped is slower)",
+      "verdict": "confirmed",
+      "found": "Multipliers from the game files via valorant-api.com (as read by BoostPirate 2026-11-08): pistols (Classic, Ghost) and Spectre x0.85 (Spectre ADS x0.76); rifles (Vandal, Phantom) x0.80 (ADS x0.76); Sheriff x0.80; Marshal x0.80 (ADS x0.90); Odin, Ares, Operator x0.76; Operator ADS x0.72. Corroborated independently by the VALORANT Wiki's per-weapon absolute speeds (rifle 5.4 m/s = 6.75 x 0.8; Vandal/Guardian ADS 'Move Speed 76% (4.104 m/s)') and by clip.dor.gg ('about 5.13 m/s with the Operator', = 6.75 x 0.76). CAVEAT: on 2026-11-17 the public valorant-api.com /v1/weapons endpoint no longer exposes shopData.weaponStats (runSpeedMultiplier field absent from the current public snapshot); the multipliers above rest on the 2026-11-08 read plus wiki corroboration.",
+      "sourceUrls": [
+        "https://boostpirate.com/guides/valorant-movement-guide",
+        "https://wiki.playvalorant.com/en-us/Vandal",
+        "https://wiki.playvalorant.com/en-us/Guardian",
+        "https://clip.dor.gg/en/blog/valorant-sensitivity-range",
+        "https://valorant-api.com/v1/weapons"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use multipliers x0.85 pistols/SMG, x0.80 rifles, x0.76 heavy/Operator (Operator ADS x0.72) against a 6.75 m/s base. Treat as datamined, not officially published."
+    }
+  ],
+  "notes": "Current patch confirmed as 13.10 (published 2026-11-10) via playvalorant.com's Game Updates index; movement data checked across 13.09/13.10-era sources (Aug-Nov 2026). Riot publishes NO absolute movement speeds (only accuracy-relativity and sound tradeoffs in support/patch docs); all m/s figures are community or datamined. Movement-error (spread) values after patch 9.10 are officially stated in the 9.10 patch notes (rifles: walking error 2->3, running 5->6) as quoted by two secondary sources."
+}

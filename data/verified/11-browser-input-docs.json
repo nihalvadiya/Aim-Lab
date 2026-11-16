@@ -1,0 +1,115 @@
+{
+  "id": "11partA-browser-input-docs",
+  "verifiedAt": "2026-11-17",
+  "claims": [
+    {
+      "claim": "requestPointerLock({unadjustedMovement:true}) returns a Promise; the options form was added to the spec",
+      "verdict": "confirmed",
+      "found": "MDN documents requestPointerLock(options) where options is { unadjustedMovement?: boolean } and states the current spec version returns a Promise resolving with undefined, with success/failure communicated via the promise (and pointerlockchange/pointerlockerror events still fire). The W3C Pointer Lock 2.0 spec IDL is 'Promise<undefined> requestPointerLock(optional PointerLockOptions options = {});' with a PointerLockOptions dictionary containing 'boolean unadjustedMovement = false'. MDN caveats: the promise-returning form is documented from the spec update (w3c/pointerlock PR #49) and is noted as not yet fully standardized / not implemented by all browsers; code must guard for the legacy void return (if (!promise) ...).",
+      "sourceUrls": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock",
+        "https://w3c.github.io/pointerlock/",
+        "https://github.com/w3c/pointerlock/pull/49",
+        "https://web.dev/articles/disable-mouse-acceleration"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Use the promise form with a legacy guard: const p = el.requestPointerLock({unadjustedMovement:true}); if (!p) { /* no promise support */ } else { p.then(...).catch(e => e.name === 'NotSupportedError' && el.requestPointerLock()); }"
+    },
+    {
+      "claim": "unadjustedMovement supported in Chrome/Edge ~88+",
+      "verdict": "confirmed",
+      "found": "web.dev (Chrome team, François Beaufort): 'Starting in Chrome 88, web apps can switch back and forth between accelerated and non-accelerated mouse movement data thanks to the updated Pointer Lock API.' OS support for raw/unaccelerated movement: ChromeOS, macOS Catalina 10.15.1+, Windows; 'Linux will follow'. web.dev also notes that, as of Oct 2020, Chromium-based browsers (Chrome, Edge) were the only ones supporting disabling OS-level mouse acceleration (Firefox does not support unadjustedMovement). ChromeStatus entry: chromestatus.com/feature/5723553087356928.",
+      "sourceUrls": [
+        "https://web.dev/articles/disable-mouse-acceleration",
+        "https://www.chromestatus.com/feature/5723553087356928"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "For an Electron app this is moot in the good sense: Electron 45 embeds Chromium 156, well past 88; still implement the NotSupportedError fallback for exotic platforms (e.g. some Linux builds)."
+    },
+    {
+      "claim": "Error behavior: rejection with NotSupportedError when unadjustedMovement is unsupported; handle DOMException",
+      "verdict": "confirmed",
+      "found": "W3C Pointer Lock spec requestPointerLock() algorithm: 'If options[\"unadjustedMovement\"] is true and the platform does not support unadjustedMovement: ... fire pointerlockerror ... reject promise with a \"NotSupportedError\" DOMException.' Other rejections in the same algorithm: WrongDocumentError (window not focused), NotAllowedError (no transient activation and no prior successful exitPointerLock), SecurityError (sandboxed pointer-lock flag), InvalidStateError (different document holds the lock). web.dev gives the recommended handling: promise.catch(error => { if (error.name === 'NotSupportedError') return el.requestPointerLock(); }), and notes a failed options-change request leaves the existing lock intact and fires no lock events. Note: on browsers/engines without the promise form the call returns undefined, not a promise.",
+      "sourceUrls": [
+        "https://w3c.github.io/pointerlock/",
+        "https://web.dev/articles/disable-mouse-acceleration",
+        "https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Catch DOMException by name; on NotSupportedError retry plain requestPointerLock(); also handle NotAllowedError (transient-activation: call in a click handler, call requestPointerLock BEFORE requestFullscreen because fullscreen consumes transient activation)."
+    },
+    {
+      "claim": "Electron requires granting 'pointerLock' permission via session.setPermissionRequestHandler",
+      "verdict": "confirmed",
+      "found": "Electron's official API docs (docs/api/session.md, main branch) list 'pointerLock' as a permission string in both setPermissionRequestHandler and setPermissionCheckHandler ('Request to directly interpret mouse movements as an input method via the Pointer Lock API'). Electron default is to APPROVE all permission requests unless a custom handler is set, so for an app that wants explicit control the handler must be installed. Security note: Electron advisory GHSA-x562-297c-g43g (published 2026-10-15, Moderate): in some versions (>=45.0.0-alpha.1 <45.0.0-alpha.13; 44.x <44.5.0; 43.x <43.7.6; <42.11.9) pointerLock requests from cross-origin iframes were attributed to the top-level frame; fixed by patches in Electron PRs #53664 and #54432 (Sep 2026). electron@45.3.3 is newer than all fixed versions.",
+      "sourceUrls": [
+        "https://raw.githubusercontent.com/electron/electron/main/docs/api/session.md",
+        "https://github.com/electron/electron/security/advisories/GHSA-x562-297c-g43g",
+        "https://releases.electronjs.org/pr/53664",
+        "https://blog.doyensec.com/2022/09/27/electron-api-default-permissions.html"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "In the main process: session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => cb(permission === 'pointerLock' && details.requestingUrl.startsWith(appUrl))) — or simply always-allow pointerLock for a single-window local-content app."
+    },
+    {
+      "claim": "pointerrawupdate supported in Chromium (verifier note in mandate guessed Chrome 58/55)",
+      "verdict": "corrected",
+      "found": "pointerrawupdate shipped in Chrome 77, not 58/55. Chrome Platform Status entry 'Pointerrawupdate': 'Status: Enabled by default (Chrome 77)' — summary: 'Send pointerrawupdate events for move events as soon as they happen as opposed to pointermove events which are being rAF-aligned'. caniuse (mdn-api_element_pointerrawupdate_event): Chrome 77–160 supported, Edge 79–156 supported, Firefox partial 140–147 and full 148+, Safari NOT supported (through 27.3). Additional change: 'Interoperable pointerrawupdate events exposed only in secure contexts' shipped with Chromium ~142/143 (Intent to Ship Sep 2025; estimated milestone 143, landed M142) — pointerrawupdate now fires only in secure contexts, matching the PointerEvents spec (w3c.github.io/pointerevents/#the-pointerrawupdate-event). MDN additionally warns pointerrawupdate is NOT more precise in space or time than the pointermove covering the same movement — both coalesce; pointerrawupdate simply coalesces less and dispatches sooner.",
+      "sourceUrls": [
+        "https://chromestatuslite.com/feature/6041426311774208",
+        "https://caniuse.com/mdn-api_element_pointerrawupdate_event",
+        "https://groups.google.com/a/chromium.org/g/blink-dev/c/KLXAD2tozQY",
+        "https://developer.mozilla.org/en-US/docs/Web/API/Element/pointerrawupdate_event",
+        "https://w3c.github.io/pointerevents/#the-pointerrawupdate-event"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "Replace any 'pointerrawupdate shipped in Chrome 58/55' statement with: shipped Chrome 77; secure-context-only since ~Chromium 142/143; no Safari support.",
+      "action": "Use pointerrawupdate (Chromium-only) for lower-latency input; keep a pointermove fallback; ensure the page is loaded as a secure context."
+    },
+    {
+      "claim": "getCoalescedEvents browser support",
+      "verdict": "confirmed",
+      "found": "caniuse (PointerEvent API: getCoalescedEvents, global usage 95.25%+0.38%): Chrome 58–160 supported (NOT supported in 4–57), Edge 79+, Firefox 59–163 supported, Safari supported only from 18.2 (not 3.1–18.1), Opera 45+. This is where the 'Chrome 58' figure belongs (it belongs to getCoalescedEvents, not pointerrawupdate). MDN: getCoalescedEvents() returns the un-coalesced PointerEvents merged into a pointermove or pointerrawupdate event; it is a secure-context-gated API in some browsers.",
+      "sourceUrls": [
+        "https://caniuse.com/mdn-api_pointerevent_getcoalescedevents",
+        "https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents",
+        "https://w3c.github.io/pointerevents/#dom-pointerevent-getcoalescedevents"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Under pointer lock, use e.getCoalescedEvents() inside pointerrawupdate/pointermove handlers to process every OS sample, not just the last one."
+    },
+    {
+      "claim": "mousemove under pointer lock are aligned to frames vs generated per OS sample",
+      "verdict": "confirmed",
+      "found": "Frame-aligned in Chromium: the official Chrome Platform Status summary for pointerrawupdate states that 'pointermove events ... are being rAF-aligned and hence may add half a frame of latency on average from when they happened until they are delivered to the javascript' — i.e. regular mousemove/pointermove are generated at most once per frame (compositor/rAF cadence), not per OS HID sample. MDN concurs: 'A browser may delay pointermove events to improve performance.' Per-OS-sample data is available instead via pointerrawupdate (dispatched as soon and as frequently as the browser can produce them) plus getCoalescedEvents(). The Pointer Lock spec itself notes raw data can offer 'higher frequency updates' than the screenX/Y-derived movementX/Y model.",
+      "sourceUrls": [
+        "https://chromestatuslite.com/feature/6041426311774208",
+        "https://developer.mozilla.org/en-US/docs/Web/API/Element/pointerrawupdate_event",
+        "https://w3c.github.io/pointerlock/"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Design assumption: mousemove under pointer lock arrives at display refresh cadence (e.g. 60–240 Hz), not mouse polling rate (1000 Hz+). For true per-sample input use pointerrawupdate + getCoalescedEvents in Electron/Chromium."
+    },
+    {
+      "claim": "Electron stable version as of 2026-11-17 and whether it emits pointerrawupdate through its webContents",
+      "verdict": "confirmed",
+      "found": "Electron latest stable on npm is 45.3.3 (registry.npmjs.org/electron/latest, engines node >=22.12.0). Electron 45.0.0 went stable 2026-10-21 bundling Chromium 156.0.8078.48, Node 24.22.0, V8 15.6 (Electron blog). Since Electron's renderer is stock Chromium/Blink, pointerrawupdate (Chrome 77+) is available inside Electron webContents; there is no Electron-specific removal of the event. Caveat 1: since the Chromium ~142/143 secure-context change, pointerrawupdate only fires in secure contexts — load the renderer over a custom protocol registered as secure (protocol.registerSchemesAsPrivileged({scheme:'app', secure:true, ...})) or use file:// (trusted). Caveat 2: the synchronous safeStorage APIs were removed in Electron 46 (in development at verify time), so pin 45.x unless adopting the async API.",
+      "sourceUrls": [
+        "https://registry.npmjs.org/electron/latest",
+        "https://www.electronjs.org/blog/electron-45-0",
+        "https://chromestatuslite.com/feature/6041426311774208",
+        "https://groups.google.com/a/chromium.org/g/blink-dev/c/KLXAD2tozQY"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": null,
+      "action": "Pin electron@45.3.3; document that pointerrawupdate reaches the renderer (Chromium 156) and test under the app's real protocol."
+    }
+  ],
+  "notes": "Doc-level verification only (runtime behavior is verified elsewhere). MDN marks the promise-returning requestPointerLock as the updated-spec behavior; legacy engines return void, so keep a truthiness guard. Electron default permission policy is auto-approve; setPermissionRequestHandler is required only to restrict or to make granting explicit."
+}

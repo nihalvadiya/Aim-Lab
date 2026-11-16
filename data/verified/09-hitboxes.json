@@ -1,0 +1,53 @@
+{
+  "id": "09-hitboxes",
+  "verifiedAt": "2026-11-17",
+  "patch": "13.10",
+  "claims": [
+    {
+      "claim": "Player head hitbox dimensions/shape are documented (community-cited ~X m head radius/volume)",
+      "verdict": "unresolved",
+      "found": "Valorant's exact hitbox geometry is NOT officially published by Riot. What IS documented or well-attested: (1) Riot dev Trevor 'Classick' Romleski (Discord AMA, Mar 2020) stated every agent has identical hitboxes and 100 HP; (2) beta-era community visualizations (Snapcut505, May 2020) showed the head hit volume larger than the visual model (Jett), which Riot subsequently reduced (win.gg, Jun 2020); (3) the chin/neck region is (or was) a separate/degraded volume where shots may produce headshot splatter without registering as headshots (win.gg citing a beta Raze hitbox visualization); (4) community reports that on range bots the neck counts as part of the head hit volume (r/VALORANT, 2023). Community math other than geometry exists only as approximations, e.g. a Japanese analysis (note.com, Dec 2024) assumes a head of 0.34 m tall x 0.17 m wide for spread calculations, explicitly an assumption, not a measurement. No authoritative head-radius, head-height, or shape (cylinder vs box vs capsule) figure exists in any reliable source.",
+      "sourceUrls": [
+        "https://www.dexerto.com/valorant/valorant-dev-explains-every-agent-same-stats-hitbox-1336740",
+        "https://win.gg/news/explaining-the-hit-registration-and-latency-problems-in-valorant",
+        "https://www.global-esports.news/general/valorant-how-big-are-the-hit-boxes-reddit-video-clears-up-at-jett",
+        "https://www.gamepressure.com/newsroom/valorant-has-a-hitbox-problem-players-are-analyzing/zd1bdf",
+        "https://note.com/sitne/n/nb6cf98d4e7f2",
+        "https://www.reddit.com/r/VALORANT/comments/10anetk/im_100_convinced_that_the_game_forces_some_of_my"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Keep parametric hitbox files (independently editable head radius/height/shape) plus the in-app Angular Size Reference tool. Never present any head dimension as Riot-official."
+    },
+    {
+      "claim": "The Practice Range bot's head/body size differs from (is smaller than) player hitboxes; a community measurement exists",
+      "verdict": "unresolved",
+      "found": "No numeric community measurement of Range bot head/body dimensions was found. Qualitative sources point the OTHER way from the 'smaller bot heads' belief: Dignitas (Jul 2023) states 'the bots replicate the models of every character in the game. They are the same height and have the same hitbox'; WowVendor (Jul 2024) states bots 'simulate other players, having the same HP and hitbox'. Bot HP/armor behaviour is documented (100 HP, optional heavy armor; Range wiki). Known issues are about hit registration on strafing bots (Oct 2023 dotesports report), not bot hitbox size. The oldest anecdote that 'range bot heads feel smaller than player heads' has no published measurement behind it.",
+      "sourceUrls": [
+        "https://wiki.playvalorant.com/en-us/Range",
+        "https://dignitas.gg/articles/how-to-start-hitting-more-headshots-in-valorant",
+        "https://wowvendor.com/media/valorant/how-to-aim-better-in-valorant-5-tips",
+        "https://dotesports.com/valorant/news/riot-silently-updated-valorants-practice-bots-but-now-theyre-out-of-control"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Treat Range bots as agent-equivalent targets until someone measures otherwise; keep bot head/body size parametric and let the Angular Size Reference tool expose the assumption."
+    },
+    {
+      "claim": "Valorant registers headshots via a separate head hit volume, with per-body-part damage and range decay, and the agent hitbox shifts down when crouching",
+      "verdict": "confirmed",
+      "found": "Structure is confirmed from multiple independent sources: (1) Damage is per body part with range bands - e.g. Vandal: Head 160 / Body 40 / Leg 34 at 0-50 m on the VALORANT Wiki (data consistent with the in-client damage display and patch-note damage tables); Vandal stats list Headshot multiplier x4, Leg x0.85. (2) A separate head hit volume exists - beta hitbox visualizations showed head vs a distinct chin/neck volume, and current community observations still show neck-area shots registering as headshots (head volume extends below the visible head). (3) The hitbox shifts when crouching (win.gg notes crouch changes hitbox position; coaching guides repeatedly note crouching lowers head height). (4) Server-side registration on 128-tick servers, with at least 1 frame of decoupling between the rendered tracer frame and the frame the shot is processed (Riot dev materials, per community and Valorant News Japan summaries of Riot's hit-registration explainer). PRECISE HIT-VOLUME GEOMETRY remains undocumented.",
+      "sourceUrls": [
+        "https://wiki.playvalorant.com/en-us/Vandal",
+        "https://wiki.playvalorant.com/en-us/Sheriff",
+        "https://win.gg/news/explaining-the-hit-registration-and-latency-problems-in-valorant",
+        "https://valorantnews.jp/archives/22153",
+        "https://www.reddit.com/r/VALORANT/comments/10anetk/im_100_convinced_that_the_game_forces_some_of_my"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Model headshot registration as: ray test against a separate head volume (head+neck), x4 damage multiplier, per-band range decay, crouch lowering the head volume. Keep exact volume dimensions parametric."
+    }
+  ],
+  "notes": "Reference-formula check (illustrative, per mandate): theta = 2*atan(r/d) is the standard angular-size formula for a disc of radius r at distance d; arithmetic verified at r=0.10 m -> 1.146 deg at 10 m, 0.458 deg at 25 m, 0.286 deg at 40 m. Confirmed as standard geometry; no in-game calibration claimed. Overall verdict for precise hitbox numbers: UNRESOLVED - design keeps parametric hitbox files + in-app Angular Size Reference tool, exactly as the mandate anticipates."
+}

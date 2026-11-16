@@ -1,0 +1,67 @@
+{
+  "id": "05-ads-scoped-mult",
+  "verifiedOn": "2026-11-17",
+  "currentPatch": "13.10",
+  "claims": [
+    {
+      "claim": "Two SEPARATE settings exist: 'ADS Sensitivity Multiplier' (all zoom-sighted non-sniper weapons) and 'Scoped Sensitivity Multiplier' (sniper scopes).",
+      "verdict": "confirmed",
+      "found": "Both appear as distinct entries under Settings > Controls > General (Mouse). The Scoped Sensitivity Multiplier exists since launch; the ADS Sensitivity Multiplier was added as an unannounced change in patch 5.09 (Nov 2022) specifically 'allows you to set ADS sensitivity separately from normal and scoped sensitivity'. Current 2026 guides confirm the split: ADS multiplier governs 'every gun that isn't a dedicated sniper' (rifles/SMGs/LMGs ADS), Scoped multiplier applies only to the three sniper rifles (Operator, Outlaw, Marshal).",
+      "sourceUrls": [
+        "https://www.reddit.com/r/VALORANT/comments/yk0tju/unmentioned_change_in_509_ads_sensitivity/",
+        "https://dotesports.com/valorant/news/struggling-with-the-operator-master-valorants-sniper-rifles-with-this-setting",
+        "https://gear-rank.com/guides/valorant-mouse-settings-dpi-edpi",
+        "https://setup.gg/game/valorant/best-sens"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Model two independent multiplier inputs in the app: adsMult (non-sniper ADS) and scopedMult (sniper scopes). If we write settings programmatically, distinguish the correct ini/UI key for each."
+    },
+    {
+      "claim": "Ranges and defaults of the two multipliers.",
+      "verdict": "corrected",
+      "found": "Default = 1.0 for BOTH settings: confirmed across at least four independent 2026 sources (setup.gg, esports.net, sportsdunia, gear-rank; also every pro-settings database ships 1.0). Range: the mandate's hypothesis '0.1-5.0' was NOT corroborated by any source found on 2026-11-17; no page states the slider limits. Treat the range as unverified.",
+      "sourceUrls": [
+        "https://setup.gg/game/valorant/best-sens",
+        "https://www.esports.net/wiki/guides/best-valorant-settings/",
+        "https://www.sportsdunia.com/gaming/valorant-best-settings",
+        "https://gear-rank.com/guides/valorant-mouse-settings-dpi-edpi"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "Use default 1.0 ('neutral' in the app). Observe users' existing values by reading, and never write outside the empirically observed band ~0.6-1.6 without an explicit calibration step."
+    },
+    {
+      "claim": "Weapon assignment: which weapons use the ADS multiplier vs the Scoped multiplier.",
+      "verdict": "confirmed",
+      "found": "ADS Sensitivity Multiplier: Vandal, Phantom, Bulldog, Guardian, Spectre, Stinger, Ares, Odin (and the Series-1 Headhunter/other non-sniper ADS weapons, plus the new Warden rifle added 13.06 with a 2x ADS). Scoped Sensitivity Multiplier: the three sniper rifles only - Operator (both of its dual-zoom stages 2.5x and 5x), Outlaw (3.5x), Marshal (3.5x). Named explicitly in the Dot Esports article and the gear-rank 2026 guide; weapon-by-zoom mapping cross-checked against datamined weaponStats.",
+      "sourceUrls": [
+        "https://dotesports.com/valorant/news/struggling-with-the-operator-master-valorants-sniper-rifles-with-this-setting",
+        "https://gear-rank.com/guides/valorant-mouse-settings-dpi-edpi",
+        "https://www.reddit.com/r/VALORANT/comments/1255xa8/11_scoped_sensitivity_for_all_weapons/",
+        "https://valorant-api.com/v1/weapons"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "In the app's per-weapon math: sniper weapons (Operator, Outlaw, Marshal) scale with scopedMult; every other weapon's zoom (ADS) scales with adsMult; Ghost etc. have no zoom at all (see item 06)."
+    },
+    {
+      "claim": "Exact scaling formula Valorant applies at zoom (multiplier on top of FOV-based zoom scaling vs raw multiplier).",
+      "verdict": "unresolved",
+      "found": "No Riot-published formula exists (no support article found; patch notes never document the zoom sensitivity pipeline). What IS documented by community reverse-engineering: (1) hipfire yaw is fixed at 0.07 deg per mouse count; (2) the user multiplier is applied ON TOP of an internal FOV-derived zoom scaling - at multiplier 1.0 the zoomed turn speed is NOT raw-multiplier-of-magnification, nor an exact monitor-distance match; (3) the widely circulated '1:1' correction values - 1.15x zoom -> 0.908, 1.25x -> 0.870, 1.5x -> 0.815, 2.5x -> 0.747, 3.5x -> 0.731 - exactly reproduce the 0%-monitor-distance factor (2*tan(zoomHFOV/2)/zoomHFOV) / (2*tan(hipHFOV/2)/hipHFOV) on 103 deg horizontal FOV, verified numerically 2026-11-17 (0.907836, 0.870439, 0.814932, 0.747462, 0.731117). These are empirical correction presets from measured behavior, NOT a proof of the engine's internal formula, and different community analyses (e.g. 'Investigating the Zoom Multiplier - Valorant vs CS:GO') model the internal scaling differently. CONCLUSION: formula unresolved; per the build mandate fallback, determinism will rely on an in-app Scope Calibration Wizard.",
+      "sourceUrls": [
+        "https://www.reddit.com/r/VALORANT/comments/1255xa8/11_scoped_sensitivity_for_all_weapons/",
+        "https://www.reddit.com/r/VALORANT/comments/fy5ei7/ads_sensitivity",
+        "https://www.reddit.com/r/VALORANT/comments/1rvsv12/feature_request_expand_adsscope_sensitivity/",
+        "https://www.reddit.com/r/VALORANT/comments/gq58gq/investigating_the_zoom_multiplier_valorant_vs_csgo/",
+        "https://sensconverter.app/valorant-sensitivity-converter",
+        "https://steamcommunity.com/app/714010/discussions/0/2999920878437559526"
+      ],
+      "retrievedAt": "2026-11-17",
+      "patch": "13.10",
+      "action": "RECORD: zoom sensitivity formula UNRESOLVED. Do not hard-code any zoom scaling formula in the app. Ship the Scope Calibration Wizard fallback (guided in-game measurement loop per weapon class: user performs reference flick at zoom, app derives per-weapon corrective factor). The 0%-MD values (0.908/0.870/0.815/0.747/0.731) may be surfaced as optional community presets, labeled non-official."
+    }
+  ],
+  "notes": "Current patch at verification: 13.10 (2026-11-10). No Riot support article on 'Sensitivity Multiplier' was found in the support.riotgames.com catalog. Key dated facts: ADS Sensitivity Multiplier added in patch 5.09 (unannounced); Scoped Sensitivity Multiplier present since launch; Ares/Odin build community values into LMG ADS too (they use the ADS path). The 2.5x/5x Operator stage and both sniper multipliers share ONE scoped value - there is no per-magnification multiplier (that was a 2026 community feature request, still not implemented).",
+  "patchUsed": "13.10"
+}
