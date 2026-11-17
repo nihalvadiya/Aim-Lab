@@ -4,7 +4,7 @@ Maps every numbered section, sub-point, metric, stage, screen, test and feature 
 
 Status legend: `todo` = not started, `done` = implemented, `verified` = implemented and covered by a passing test/verification.
 
-Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity.ts` + unit/property tests + A.3 independent audit). Waiting on user "continue" for Milestone 3 (raw input + three loops + latency HUD).
+Current evaluation at milestone: **Milestone 3 — complete** (raw input + three-loop architecture + latency HUD: `src/input/*`, `src/render/*`, `src/rt/*`, `src/renderer/src/viewport.ts`, telemetry worker; 98 tests green; zero-alloc + determinism blocking tests live). Waiting on user "continue" for Milestone 4 (Stage 0 calibration).
 
 ## A. PART A process gates (these gate the build; not files in the app)
 
@@ -25,7 +25,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 |---|---|---|---|
 | B0.1 | Non-neg 1: deterministic math never by LLM | `src/analyst/*`, LLM contract tests (B15) | todo |
 | B0.2 | Non-neg 2: exact sens math + rounding error reported | `core/sensitivity.ts`, `roundToValorantPrecision` (Milestone 2, verified); verdict UI later | partial |
-| B0.3 | Non-neg 3: latency discipline (three loops) | `src/rt/*` (planned) | todo |
+| B0.3 | Non-neg 3: latency discipline (three loops) | `src/input/*` (loop 1), `src/rt/hit.ts` (loop 2), `src/render/frame-stats.ts` + `src/renderer/src/viewport.ts` (loop 3, late latch) — loops tested in isolation, budget + zero-alloc blocking tests green; worker decoupling and instrumentation accrue at later milestones | done |
 | B0.4 | Non-neg 4: cosmetics never change physics + test | `skins/*`, physics-isolation test | todo |
 | B0.5 | Non-neg 5: provenance fields (source/patch/verifiedAt, unverified) | `data/verified/*`, provenance types | todo |
 | B0.6 | Non-nig 6 (E1-corrected): UI priority, see sections 10, 12, 13 | sections below | todo |
@@ -49,9 +49,9 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
 | B2 | Electron + flags behind setting; TS strict/no-any; React for UI chrome only; training viewport not React | repo scaffold: `package.json` (electron 45.3.3 pinned, smoke-launched OK), `tsconfig.*.json` (strict + noUncheckedIndexedAccess), `eslint.config.mjs` (`no-explicit-any` error), `src/main`, `src/preload`, `src/renderer` | done |
-| B2 | Three.js WebGL2, desynchronized, instanced, zero allocations in frame/input loops | `three@0.187.0` pinned; `src/render/*` at Milestone 3/5, zero-alloc test (B15) | todo |
-| B2 | pointer lock unadjustedMovement:true; blocking warning + Windows checklist if unsupported (+E8 promise/permission handling) | permission handler scaffolded in `src/main/index.ts` (pointerLock only); full input pipeline at Milestone 3 | partial → todo |
-| B2 | Web Worker for telemetry/stats/persistence; render never waits | `src/worker/*` | todo |
+| B2 | Three.js WebGL2, desynchronized, instanced, zero allocations in frame/input loops | `src/renderer/src/viewport.ts` (WebGL2 context with `desynchronized: true`); zero-alloc blocking test `tests/render/zero-alloc.test.ts` (60 s run, forced-GC heap delta ≤ 2 MB, green); instancing lands with the scene (Milestone 5) | done (instancing → M5) |
+| B2 | pointer lock unadjustedMovement:true; blocking warning + Windows checklist if unsupported (+E8 promise/permission handling) | `src/renderer/src/viewport.ts` (E8 flow: promise rejection handled, NotSupportedError → `RAW_INPUT_WARNING` panel + acknowledged 'adjusted' fall-back marked `inputMode: adjusted`), `src/main/index.ts` (pointerLock permission handler, own window only) | done |
+| B2 | Web Worker for telemetry/stats/persistence; render never waits | `src/renderer/src/worker/telemetry.worker.ts` + `telemetry-core.ts` (batch stats), `ViewportHandle.flushToWorker()` (ring drain → postMessage); persistence via main process at Milestone 6 | partial (persistence → M6) |
 | B2 | better-sqlite3 storage, export CSV/JSON, local-only | `better-sqlite3@13.2.0` pinned (not exercised until Milestone 6/11); `src/main/store.ts` | todo |
 | B2 | stats validated vs SciPy goldens | stats tests | todo |
 | B2 | LLM: Anthropic API, key in keychain (E17 cost controls), Sonnet default / Opus option, tool calling, JSON-schema-constrained output; corrected IDs per Phase 0 item 13 (`claude-sonnet-5-5` default / `claude-opus-5-5` verdict) | `@anthropic-ai/sdk@1.9.0` pinned; `src/analyst/*` at Milestone 10 | todo |
@@ -61,11 +61,11 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B2.1 | input loop: yaw/pitch update, ring buffer, event timeStamp (+E8 pointerrawupdate/coalesced choice, ordering) | `src/input/*`, replay test | todo |
-| B2.1 | hit loop in click handler, analytic, orientation at event | `src/rt/hit.ts` | todo |
-| B2.1 | render loop late-latch, debug HUD frame p50/p99 | `src/render/*` | todo |
-| B2.2 | latency budget: <0.5ms input; p99 <50% refresh; HUD shows refresh, FPS, frame times, observed events/s, warn <800 Hz (+E14 honest scope) | `src/debug/hud.ts` | todo |
-| B2.2 | latency self-test screen (software only, E14 wording) | latency screen | todo |
+| B2.1 | input loop: yaw/pitch update, ring buffer, event timeStamp (+E8 pointerrawupdate/coalesced choice, ordering) | `src/input/orientation.ts` (`tests/input/orientation.spec.ts`), `src/input/ring-buffer.ts` (`tests/input/ring-buffer.spec.ts`), `src/input/input-loop.ts` (`tests/input/input-loop.spec.ts`: coalesced in order, parent not re-applied, 2×-rate window); determinism replay `tests/input/determinism.spec.ts` + fixture; budget `tests/input/budget.spec.ts` | verified |
+| B2.1 | hit loop in click handler, analytic, orientation at event | `src/rt/hit.ts` (`tests/rt/hit.spec.ts`: ray goldens, unit length, sign conventions; `tests/input/input-loop.spec.ts`: click-at-event ordering). Ray-vs-hitbox primitives land with Milestone 5 and consume this `ShotEvent` seam | verified (intersection → M5) |
+| B2.1 | render loop late-latch, debug HUD frame p50/p99 | `src/render/frame-stats.ts` (`tests/render/frame-stats.spec.ts`), `src/renderer/src/viewport.ts` (late latch at frame start, HUD at 4 Hz) | verified |
+| B2.2 | latency budget: <0.5ms input; p99 <50% refresh; HUD shows refresh, FPS, frame times, observed events/s, warn <800 Hz (+E14 honest scope) | `tests/input/budget.spec.ts` (0.2 ms/event over 100k), `tests/render/frame-stats.spec.ts` (`p99WithinHalfRefresh`), `src/renderer/src/viewport.ts` HUD (refresh ~Hz, FPS, frame p50/p99, events/s + WARN < 800 Hz, p99-refresh warning, "software latency only" wording per E14) | verified |
+| B2.2 | latency self-test screen (software only, E14 wording) | `EventToFrameStats` (`tests/render/frame-stats.spec.ts`) + HUD input→frame p50 line; dedicated self-test screen at the UI milestone | partial (screen → M11) |
 
 ## B.5 PART B 3 — Stage 0 calibration
 
@@ -171,7 +171,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B15 | math goldens; input determinism replay; hit-test correctness; zero-alloc loop test; physics isolation; stats goldens + solver recovery ±2% (+E6 per-side); LLM contract tests; accessibility checks; visual regression 1920×1080 & 2560×1440 | math goldens done: `tests/core/sensitivity.spec.ts` (800×0.35→46.65, round-trip, eDPI invariance, per-DPI rounding delta 200–6400, monotonicity); the rest at their milestones | partial |
+| B15 | math goldens; input determinism replay; hit-test correctness; zero-alloc loop test; physics isolation; stats goldens + solver recovery ±2% (+E6 per-side); LLM contract tests; accessibility checks; visual regression 1920×1080 & 2560×1440 | math goldens: `tests/core/sensitivity.spec.ts`; input determinism: `tests/input/determinism.spec.ts` (+ `tests/input/fixtures/determinism-stream.json`, 1300 events, bit-identical replay, 3 sensitivity cases); zero-alloc loop: `tests/render/zero-alloc.test.ts` (60 s, ≤ 2 MB heap growth); hit-test correctness: ray seam verified (`tests/rt/hit.spec.ts`), full hit-test with primitives at Milestone 5; the rest at their milestones | partial |
 | B15 | definition of done: all tests pass; resumable assessment (E7 replaces ≤35min); verdict with exact cm/360; unverified visibly flagged | acceptance run | todo |
 | E16 | E3 zoom ref values; E5 worked example; E6 injected ±8% each side; E7 time-budget ≤25min check; A.3 audit; E8 input-rate page under `tools/input-rate/` + result in report | `tests/*`, `tools/input-rate/` | todo |
 
@@ -181,7 +181,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 |---|---|---|
 | 1 | repo, tooling, strict TS, CI with blocking tests | verified — git repo, pinned deps, strict tsconfigs, eslint no-any, vitest 4.1.12, `.github/workflows/ci.yml` (lint+typecheck+test+build, windows-latest, node 22); blocking tests live: prompt integrity (A.1.1), version pins (A.2 item 14); `electron-vite build` emits all three bundles; electron binary smoke-launched |
 | 2 | core/sensitivity.ts + tests | verified — `core/sensitivity.ts` (all B4 functions + roundHalfUpDecimal tie rule + keepScopedFeelMultiplier + ScopeModel A/B/C + SYNAPSE_FACTORY_DPIS), `tests/core/sensitivity.spec.ts` (33 tests incl. monotonicity + tie-forced E5 ranking), `tests/audit/` (A.3 audit), 100% statements/branches/functions/lines coverage gate on `core/**` via `npm run test:coverage` in CI; re-check corrections in CHANGELOG; constants from `valorant.config.json`; tsconfig.node.json includes `core/**/*` |
-| 3 | raw input + three loops + latency HUD | todo |
+| 3 | raw input + three loops + latency HUD | verified — `src/input/types.ts` / `orientation.ts` / `ring-buffer.ts` / `input-loop.ts` (loop 1: coalesced-in-order per E8 + Phase 0 item 11 decision, 1 s events/s window, zero per-event allocation), `src/rt/hit.ts` (loop 2 seam: orientation-at-event snapshot + analytic ray), `src/render/frame-stats.ts` (allocation-free heapsort percentiles, p99<50% refresh, EventToFrameStats), `src/renderer/src/viewport.ts` (loop 3 + HUD at 4 Hz + E8 pointer-lock flow + WebGL2 desynchronized), `src/renderer/src/worker/telemetry-core.ts` + `telemetry.worker.ts` (worker scaffold, ES format), App.tsx mounts viewport; tests: 12 files / 98 tests green incl. `tests/input/determinism.spec.ts` (bit-identical replay), `tests/input/budget.spec.ts` (<0.2 ms/event), `tests/render/zero-alloc.test.ts` (60 s, ≤ 2 MB), `tests/render/frame-stats.spec.ts`, `tests/rt/hit.spec.ts`; core/** coverage still 100% |
 | 4 | Stage 0 calibration | todo |
 | 5 | scene, targets, hit testing, crosshair editor | todo |
 | 6 | weapon data model, fetch/verify pipeline, behaviours | todo |
@@ -204,7 +204,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 | E5 | rounding vs quantization limits; DPI ranking order; worked example | `core/sensitivity.ts` + spec (E5 worked example exact, ranking order test) | verified (math; UI later) |
 | E6 | flickDir/eAlong definitions; solver formula verified; per-direction gains; damping | solver + tests | todo |
 | E7 | Stage 1 ≥20/dir/bucket; pooled n≥30 across buckets; resumable sessions; 1.5s pacing default | stage runner | todo |
-| E8 | pointer-lock promise/permission/NotSupported handling; pointerrawupdate/coalesced decision; event ordering; timeStamp | input pipeline, `tools/input-rate/` | todo |
+| E8 | pointer-lock promise/permission/NotSupported handling; pointerrawupdate/coalesced decision; event ordering; timeStamp | `src/renderer/src/viewport.ts` (E8 flow: promise handled, NotSupportedError → blocking warning + acknowledged 'adjusted' fall-back, `inputMode` excluded from recommendations later), `src/input/input-loop.ts` (coalesced in order, parent not re-applied; `event.timeStamp` only — never Date.now()), `src/renderer/src/main` permission handler; `tools/input-rate/` (Phase 0); device-rate confirmation recurs at Stage 0 | done (device-rate check → Stage 0) |
 | E9 | non-16:9 FOV unverified; locked-axis setting; vFOV references; cm/360 unaffected note | `core/fov.ts`, setting | todo |
 | E10 | Stage 9 purpose wording | stage text | verified |
 | E11 | n≥30 definition, exclusions, CI in tool results | metrics + analyst tools | todo |
@@ -212,7 +212,7 @@ Current evaluation at milestone: **Milestone 2 — complete** (`core/sensitivity
 | E13 | bias labels/thresholds; spread separate from bias | metrics UI | todo |
 | E14 | latency honesty + guidance panel | latency screen | todo |
 | E15 | exact vs approximate statement; real-game confirmation step | verdict screen | todo |
-| E16 | added blocking tests | `tests/core/sensitivity.spec.ts`, `tests/audit/audit.test.ts` (both run in CI via `vitest.config.ts` include `tests/**/*.{test,spec}.ts`); E3/E5/A.3 sub-items verified this milestone | partial (remaining E16 items at later milestones) |
+| E16 | added blocking tests | `tests/core/sensitivity.spec.ts`, `tests/audit/audit.test.ts`, `tests/input/determinism.spec.ts` (B15 input determinism), `tests/render/zero-alloc.test.ts` (B15 zero-alloc loops) — all run in CI via `vitest.config.ts` include `tests/**/*.{test,spec}.ts`; E3/E5/A.3 sub-items verified at Milestone 2 | partial (remaining E16 items at later milestones) |
 
 ## D. PART D items
 

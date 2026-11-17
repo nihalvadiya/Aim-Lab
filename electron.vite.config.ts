@@ -9,6 +9,11 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()]
   },
   renderer: {
-    plugins: [react()]
+    plugins: [react()],
+    // The telemetry worker is loaded with `{ type: 'module' }` (PART B 2), so
+    // its bundle must keep ES format.
+    worker: {
+      format: 'es'
+    }
   }
 })

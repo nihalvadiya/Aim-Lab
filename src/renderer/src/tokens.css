@@ -41,3 +41,25 @@ h1 {
   color: var(--text-2);
   font-size: 14px;
 }
+
+/* Milestone 3: the training viewport fills its slot (imperative canvas inside). */
+.viewport-slot {
+  position: relative;
+  height: 70vh;
+  margin-top: 16px;
+  background: var(--ink-900);
+  overflow: hidden;
+}
+
+button {
+  margin-top: 12px;
+  padding: 8px 16px;
+  background: var(--ink-800);
+  color: var(--text-1);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
