@@ -28,6 +28,7 @@
     "src/input/**/*",
     "src/render/**/*",
     "src/rt/**/*",
+    "src/sim/**/*",
     "tests/**/*"
   ]
 }

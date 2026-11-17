@@ -27,13 +27,19 @@
  */
 import * as THREE from 'three'
 import { H_FOV_DEG, vFovFromHFov } from '../../../core/sensitivity'
+import { HITBOX_CONFIG, distancePresetM, headAngularSizeDeg, type DistancePreset } from '../../../core/hitboxes'
+import type { CrosshairConfig } from '../../../core/crosshair'
 import { InputLoop } from '../../../src/input/input-loop'
 import { OrientationState } from '../../../src/input/orientation'
 import { OrientationRingBuffer } from '../../../src/input/ring-buffer'
 import type { InputMode, RawPointerEventLike } from '../../../src/input/types'
 import type { OrientationBatch } from './worker/telemetry-core'
 import { resolveShotAtEvent, type OrientationSnapshot, type ShotEvent } from '../../../src/rt/hit'
+import { SensorGuard, SENSOR_GUARD_IPS } from '../../../src/rt/sensorGuard'
+import { BotMotion, MOVEMENT_PROFILE_IDS, type MovementProfileId } from '../../../src/sim/movement'
+import { classifyShot, createShotResult } from '../../../src/sim/target'
 import { EventToFrameStats, FrameStats } from '../../../src/render/frame-stats'
+import { mountCrosshairView, type CrosshairView } from './crosshair-view'
 
 const HUD_UPDATE_MS = 250
 const POLLING_WARN_HZ = 800
@@ -56,6 +62,12 @@ export interface ViewportHandle {
   enterRawLock(): Promise<void>
   /** Flush the ring buffer to the telemetry worker (call between blocks). */
   flushToWorker(): void
+  /** Apply a crosshair config (B5.1 editor). */
+  setCrosshair(config: CrosshairConfig): void
+  /** Select a target distance preset (B5.2: close/mid/far). */
+  setDistancePreset(preset: DistancePreset): void
+  /** Select a movement profile (B5.2). */
+  setMovementProfile(profile: MovementProfileId): void
 }
 
 export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
@@ -79,6 +91,16 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   const loop = new InputLoop(state, buffer, 1)
   const snapshot: OrientationSnapshot = { t: 0, yawDeg: 0, pitchDeg: 0 }
   const shot: ShotEvent = { t: 0, yawDeg: 0, pitchDeg: 0, dirX: 0, dirY: 0, dirZ: 0 }
+  // B5.4 sensor guard + B5.2 target state + §7 shot result (all preallocated).
+  const guard = new SensorGuard()
+  const motion = new BotMotion('stationary')
+  const shotResult = createShotResult()
+  let distanceM = distancePresetM('mid')
+  let movementProfile: MovementProfileId = 'stationary'
+  let lastShotSummary = 'no shots yet'
+  let shotFlashUntil = 0
+  // B5.1 crosshair as a fixed screen-centre HUD element.
+  const crosshairView: CrosshairView = mountCrosshairView(container)
   // Preallocated per-event holder for the DOM glue (no per-event allocation).
   const rawSample: {
     timeStamp: number
@@ -94,6 +116,40 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
 
   // --- telemetry worker (B2 threading: serialization + stats off-thread) ---
   const worker = new Worker(new URL('./worker/telemetry.worker.ts', import.meta.url), { type: 'module' })
+
+  // --- scene (B5.1): neutral, high-contrast training room ---
+  // Grey floor + white backdrop wall behind the bot for maximum contrast.
+  const room = new THREE.Group()
+  const floorMat = new THREE.MeshBasicMaterial({ color: 0x2a2e35 })
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(80, 0.1, 200), floorMat)
+  floor.position.set(0, -0.05, -80)
+  const wallMat = new THREE.MeshBasicMaterial({ color: 0xb8bec8 })
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(80, 12, 0.2), wallMat)
+  wall.position.set(0, 6, -160)
+  room.add(floor, wall)
+  scene.add(room)
+
+  // --- bot (B5.2): meshes match the analytic hitboxes in hitboxes.json ---
+  const bot = new THREE.Group()
+  const botBodyMat = new THREE.MeshBasicMaterial({ color: 0xd64545 }) // approximate enemy red (B10.3 replaces it)
+  const headCfg = HITBOX_CONFIG.bot.head
+  const ubCfg = HITBOX_CONFIG.bot.upperBody
+  const legsCfg = HITBOX_CONFIG.bot.legs
+  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(headCfg.radiusM, 24, 16), botBodyMat)
+  headMesh.position.y = headCfg.centerYM
+  const ubMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(ubCfg.widthM, ubCfg.yMaxM - ubCfg.yMinM, ubCfg.depthM),
+    botBodyMat
+  )
+  ubMesh.position.y = (ubCfg.yMinM + ubCfg.yMaxM) / 2
+  const legsMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(legsCfg.widthM, legsCfg.yMaxM - legsCfg.yMinM, legsCfg.depthM),
+    botBodyMat
+  )
+  legsMesh.position.y = (legsCfg.yMinM + legsCfg.yMaxM) / 2
+  bot.add(legsMesh, ubMesh, headMesh)
+  scene.add(bot)
+
 
   // --- debug HUD (design tokens applied at the UI milestone) ---
   const hud = document.createElement('pre')
@@ -172,9 +228,15 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     rawSample.coalesced = coalesced.length > 0 ? coalesced : undefined
     loop.handleEvent(rawSample)
     eventToFrame.noteInputEvent(ev.timeStamp)
+    // Sensor guard (B5.4): feed the per-event path length (same counting
+    // rule as the CPI audit) for every physical sample in order.
+    guard.addSample(ev.timeStamp, Math.hypot(ev.movementX, ev.movementY))
+    for (const c of coalesced) {
+      guard.addSample(c.timeStamp, Math.hypot(c.movementX, c.movementY))
+    }
   }
 
-  // --- hit loop wiring (orientation at the click event) ---
+  // --- hit loop wiring (orientation at the click event) + classification ---
   function onDown(e: Event): void {
     if (!locked) return
     const ev = e as MouseEvent
@@ -182,6 +244,12 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     snapshot.yawDeg = state.yawDeg
     snapshot.pitchDeg = state.pitchDeg
     resolveShotAtEvent(snapshot, shot)
+    classifyShot(shot, motion.xM, distanceM, shotResult)
+    lastShotSummary = shotResult.hit
+      ? `${shotResult.part} hit  errX ${shotResult.errorDegX.toFixed(3)}° (${shotResult.errorHeadRadiiX.toFixed(2)} r)  errY ${shotResult.errorDegY.toFixed(3)}° (${shotResult.errorHeadRadiiY.toFixed(2)} r)`
+      : `miss  errX ${shotResult.errorDegX.toFixed(3)}° (${shotResult.errorHeadRadiiX.toFixed(2)} r)  errY ${shotResult.errorDegY.toFixed(3)}° (${shotResult.errorHeadRadiiY.toFixed(2)} r)`
+    shotFlashUntil = performance.now() + 120
+    botBodyMat.color.setHex(0xffcc33)
   }
 
   function onKey(e: Event): void {
@@ -229,6 +297,13 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     eventToFrame.noteFrameRead(now)
     camera.rotation.y = -(state.yawDeg * Math.PI) / 180 // +yaw = right
     camera.rotation.x = (state.pitchDeg * Math.PI) / 180 // +pitch = up
+    // Bot motion is deterministic and allocation-free; advance then place.
+    motion.advanceTo(now)
+    bot.position.set(motion.xM, 0, -distanceM)
+    if (shotFlashUntil !== 0 && now >= shotFlashUntil) {
+      shotFlashUntil = 0
+      botBodyMat.color.setHex(0xd64545)
+    }
     renderer.render(scene, camera)
     if (lastFrameT !== 0) frames.recordFrame(now - lastFrameT)
     lastFrameT = now
@@ -242,7 +317,10 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
         `frame p50 ${frames.size > 0 ? frames.percentileMs(0.5).toFixed(2) : '—'} ms   p99 ${frames.size > 0 ? frames.percentileMs(0.99).toFixed(2) : '—'} ms`,
         `input ${eps.toFixed(0)} events/s${eps > 0 && eps < POLLING_WARN_HZ ? '  WARN < 800 Hz' : ''}`,
         `input→frame p50 ${eventToFrame.size > 0 ? eventToFrame.percentileMs(0.5).toFixed(2) : '—'} ms (software latency only)`,
-        `inputMode ${inputMode}`
+        `inputMode ${inputMode}`,
+        `distance ${distanceM.toFixed(1)} m   head ⌀ ${headAngularSizeDeg(distanceM).toFixed(3)}°`,
+        `movement ${movementProfile}`,
+        `last shot: ${lastShotSummary}`
       ]
       if (frames.size > 0 && refresh > 0 && !frames.p99WithinHalfRefresh(refresh)) {
         lines.push('WARN frame p99 above 50% of refresh interval')
@@ -252,6 +330,13 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       }
       if (!aspectIsVerified169) {
         lines.push('WARN FOV behaviour unverified at this aspect ratio (E9)')
+      }
+      // B5.4 gentle warning: sensor may be saturating near its 220 IPS limit.
+      const peak = guard.peakIps()
+      if (peak > SENSOR_GUARD_IPS) {
+        lines.push(
+          `WARN sensor ${peak.toFixed(0)} IPS > ${SENSOR_GUARD_IPS} IPS guard — affected trials will be excluded from the solver`
+        )
       }
       hud.textContent = lines.join('\n')
     }
@@ -292,6 +377,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       document.removeEventListener('pointerlockchange', onPointerlockChange)
       if (document.pointerLockElement === canvas) document.exitPointerLock()
       worker.terminate()
+      crosshairView.dispose()
       renderer.dispose()
       canvas.remove()
       hud.remove()
@@ -307,6 +393,19 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     flushToWorker(): void {
       const batch: OrientationBatch = { kind: 'orientation-batch', ...buffer.drain() }
       worker.postMessage(batch)
+    },
+    setCrosshair(config: CrosshairConfig): void {
+      crosshairView.update(config)
+    },
+    setDistancePreset(preset: DistancePreset): void {
+      distanceM = distancePresetM(preset)
+    },
+    setMovementProfile(profile: MovementProfileId): void {
+      if (!MOVEMENT_PROFILE_IDS.includes(profile)) {
+        throw new RangeError(`unknown movement profile "${String(profile)}"`)
+      }
+      movementProfile = profile
+      motion.reconfigure(profile)
     }
   }
 }

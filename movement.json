@@ -1,0 +1,63 @@
+{
+  "_comment": "Bot movement parameters (PART B 5.2). Speeds and stop timings come from data/verified/08-movement.json (retrieved 2026-11-17, patch 13.10): run speed 5.4 m/s with rifle (community-measured, 6.75 knife base x 0.80 rifle multiplier), walk ~3.3 m/s (approximate, band 3.2-3.6), stop timings are Riot's own 2020 frame-rate-dependent tests (55/104/160 ms counter-strafe tiers, 27.5% accuracy deadzone) flagged approximate. Profile cadence parameters (segment durations, ranges) are app starting defaults per A.2 item 15 - to be validated by simulation before changing (record changes in docs/CHANGELOG.md).",
+  "provenance": {
+    "verifiedAt": "2026-11-17",
+    "patch": "13.10",
+    "status": "partially verified; per-field flags below",
+    "sources": [
+      "data/verified/08-movement.json",
+      "https://wiki.playvalorant.com/en-us/Vandal",
+      "https://boostpirate.com/guides/valorant-movement-guide"
+    ]
+  },
+  "speeds": {
+    "runWithRifleMs": 5.4,
+    "runWithRifleVerified": true,
+    "walkWithRifleMs": 3.3,
+    "walkWithRifleApproximate": true,
+    "knifeBaseMs": 6.75
+  },
+  "stopTimingMs": {
+    "counterStrafeToWalk": 55,
+    "counterStrafeToDeadzone": 104,
+    "counterStrafeFullStop": 160,
+    "releaseFullStop": 170,
+    "accuracyDeadzoneFraction": 0.275,
+    "approximate": true,
+    "eraNote": "Riot 2020 tests; frame-rate dependent; movement values changed in patches 3.0/6.11/9.10 since"
+  },
+  "profiles": {
+    "linearStrafe": {
+      "speedMs": 5.4,
+      "rangeM": 4
+    },
+    "strafeStop": {
+      "speedMs": 5.4,
+      "rangeM": 4,
+      "stopMs": 160,
+      "holdMs": 700,
+      "runMinMs": 600,
+      "runMaxMs": 1200
+    },
+    "randomDir": {
+      "speedMs": 5.4,
+      "rangeM": 4,
+      "reactionDelayMs": 200,
+      "segmentMinMs": 300,
+      "segmentMaxMs": 900
+    },
+    "peekStop": {
+      "speedMs": 5.4,
+      "peekDistanceM": 1.2,
+      "stopMs": 160,
+      "holdMinMs": 400,
+      "holdMaxMs": 900
+    },
+    "jigglePeek": {
+      "speedMs": 5.4,
+      "peekDistanceM": 0.5,
+      "stopMs": 160,
+      "holdMs": 150
+    }
+  }
+}

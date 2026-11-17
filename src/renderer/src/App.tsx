@@ -1,14 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { InputMode } from '../../../src/input/types'
+import { DEFAULT_CROSSHAIR, validateCrosshair, type CrosshairConfig } from '../../../core/crosshair'
+import type { DistancePreset } from '../../../core/hitboxes'
+import type { MovementProfileId } from '../../../src/sim/movement'
 import Stage0Flow from './screens/stage0/Stage0Flow'
+import CrosshairEditor from './screens/CrosshairEditor'
 import { mountTrainingViewport, type ViewportHandle } from './viewport'
 
-type View = 'home' | 'stage0' | 'viewport'
+type View = 'home' | 'stage0' | 'viewport' | 'crosshair'
+
+const MOVEMENT_PROFILES: readonly MovementProfileId[] = [
+  'stationary',
+  'linear-strafe',
+  'strafe-stop',
+  'random-dir',
+  'peek-stop',
+  'jiggle-peek'
+]
 
 /**
- * App shell. Home offers the two primary actions (B10.4.1): Stage 0
- * calibration and the training viewport. The viewport itself is imperative
- * (PART B 2) — React renders its container only.
+ * App shell. Home offers the primary actions (B10.4.1): Stage 0
+ * calibration, the training viewport and the crosshair editor. The
+ * viewport itself is imperative (PART B 2) — React renders its container
+ * and the select controls only; crosshair config changes are pushed to it
+ * through the handle.
  */
 export default function App(): React.ReactElement {
   const [view, setView] = useState<View>('home')
@@ -17,6 +32,9 @@ export default function App(): React.ReactElement {
   const [mounted, setMounted] = useState(false)
   const [inputMode, setInputMode] = useState<InputMode>('unknown')
   const [storageNote, setStorageNote] = useState<string | null>(null)
+  const [crosshair, setCrosshair] = useState<CrosshairConfig>(DEFAULT_CROSSHAIR)
+  const [distance, setDistance] = useState<DistancePreset>('mid')
+  const [profile, setProfile] = useState<MovementProfileId>('stationary')
 
   useEffect(() => {
     if (view === 'home') {
@@ -35,10 +53,24 @@ export default function App(): React.ReactElement {
     const container = containerRef.current
     if (!container || viewportRef.current !== null) return
     const viewport = mountTrainingViewport(container)
+    viewport.setCrosshair(crosshair)
+    viewport.setDistancePreset(distance)
+    viewport.setMovementProfile(profile)
     viewportRef.current = viewport
     setMounted(true)
     // Pointer lock must be requested from a user gesture (E8): this click.
     void viewport.enterRawLock().then(() => setInputMode(viewport.getInputMode()))
+  }
+
+  function changeCrosshair(config: CrosshairConfig): void {
+    try {
+      validateCrosshair(config)
+    } catch {
+      // Invalid mid-edit configs are shown by the editor; do not push them.
+      return
+    }
+    setCrosshair(config)
+    viewportRef.current?.setCrosshair(config)
   }
 
   if (view === 'stage0') {
@@ -48,6 +80,17 @@ export default function App(): React.ReactElement {
           ← Home
         </button>
         <Stage0Flow />
+      </main>
+    )
+  }
+
+  if (view === 'crosshair') {
+    return (
+      <main className="app">
+        <button type="button" onClick={() => setView('home')}>
+          ← Home
+        </button>
+        <CrosshairEditor config={crosshair} onChange={changeCrosshair} />
       </main>
     )
   }
@@ -63,6 +106,41 @@ export default function App(): React.ReactElement {
             }}
           >
             Exit viewport
+          </button>
+          <label>
+            distance{' '}
+            <select
+              value={distance}
+              onChange={(e) => {
+                const preset = e.target.value as DistancePreset
+                setDistance(preset)
+                viewportRef.current?.setDistancePreset(preset)
+              }}
+            >
+              <option value="close">close</option>
+              <option value="mid">mid</option>
+              <option value="far">far</option>
+            </select>
+          </label>
+          <label>
+            movement{' '}
+            <select
+              value={profile}
+              onChange={(e) => {
+                const p = e.target.value as MovementProfileId
+                setProfile(p)
+                viewportRef.current?.setMovementProfile(p)
+              }}
+            >
+              {MOVEMENT_PROFILES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={() => setView('crosshair')}>
+            Crosshair
           </button>
           <span className="status">
             inputMode: {inputMode}
@@ -88,7 +166,10 @@ export default function App(): React.ReactElement {
           Stage 0 — Hardware and calibration
         </button>
         <button type="button" onClick={() => setView('viewport')}>
-          Training viewport (milestone 3)
+          Training viewport
+        </button>
+        <button type="button" onClick={() => setView('crosshair')}>
+          Crosshair editor
         </button>
       </div>
     </main>

@@ -9,7 +9,9 @@
  * app with three.js; this synthetic run exercises the allocation-relevant
  * logic paths of input + render bookkeeping, which is what the zero-alloc
  * rule governs (three's assembled scene objects are reused in place by
- * design, verified at the scene milestone).
+ * design, verified at the scene milestone — M5 adds the other per-frame
+ * loop cores: bot motion advance, shot classification and the sensor
+ * guard, which run inside the same frame loop).
  *
  * GC is enabled at runtime via the v8 flag injection trick — vitest runs
  * tests in forked child processes, so the flag applies to this isolate.
@@ -22,6 +24,9 @@ import { OrientationState } from '../../src/input/orientation'
 import { OrientationRingBuffer } from '../../src/input/ring-buffer'
 import { EventToFrameStats, FrameStats } from '../../src/render/frame-stats'
 import { resolveShotAtEvent } from '../../src/rt/hit'
+import { SensorGuard } from '../../src/rt/sensorGuard'
+import { BotMotion } from '../../src/sim/movement'
+import { classifyShot, createShotResult } from '../../src/sim/target'
 
 const RUN_MS = 60_000
 const TOLERANCE_BYTES = 2_000_000
@@ -49,6 +54,11 @@ describe('zero-allocation loop test (B15 blocking)', () => {
       const snapshot = { t: 0, yawDeg: 0, pitchDeg: 0 }
       const pose = { yawDeg: 0, pitchDeg: 0 } // late-latch target (camera seed)
       const raw: RawSample = { timeStamp: 0, movementX: 0, movementY: 0 }
+      // M5 scene-loop bookkeeping cores (all preallocated).
+      const motion = new BotMotion('random-dir')
+      const result = createShotResult()
+      const guard = new SensorGuard()
+      guard.setCpi(800)
 
       // --- warm-up: let JIT compile and fill the frame ring ---
       let t = 0
@@ -66,12 +76,17 @@ describe('zero-allocation loop test (B15 blocking)', () => {
           pose.yawDeg = state.yawDeg
           pose.pitchDeg = state.pitchDeg
           eventToFrame.noteFrameRead(raw.timeStamp)
+          // M5 per-frame loop cores: motion, classification, sensor guard.
+          motion.advanceTo(raw.timeStamp)
+          classifyShot(shot, motion.xM, 25, result)
+          guard.addSample(raw.timeStamp, Math.hypot(raw.movementX, raw.movementY))
         }
         if (framePhase % 120 === 0) {
           snapshot.t = raw.timeStamp
           snapshot.yawDeg = state.yawDeg
           snapshot.pitchDeg = state.pitchDeg
           resolveShotAtEvent(snapshot, shot)
+          guard.endTrial()
         }
       }
       gc()
@@ -92,12 +107,16 @@ describe('zero-allocation loop test (B15 blocking)', () => {
           pose.yawDeg = state.yawDeg
           pose.pitchDeg = state.pitchDeg
           eventToFrame.noteFrameRead(raw.timeStamp)
+          motion.advanceTo(raw.timeStamp)
+          classifyShot(shot, motion.xM, 25, result)
+          guard.addSample(raw.timeStamp, Math.hypot(raw.movementX, raw.movementY))
         }
         if (framePhase % 120 === 0) {
           snapshot.t = raw.timeStamp
           snapshot.yawDeg = state.yawDeg
           snapshot.pitchDeg = state.pitchDeg
           resolveShotAtEvent(snapshot, shot)
+          guard.endTrial()
         }
       }
 
@@ -112,10 +131,14 @@ describe('zero-allocation loop test (B15 blocking)', () => {
           'an allocation inside the input/render loops would show as sustained growth'
       ).toBeLessThanOrEqual(TOLERANCE_BYTES)
 
-      // The loop really ran: ring wrapped at capacity, frames recorded.
+      // The loop really ran: ring wrapped at capacity, frames recorded,
+      // motion advanced within bounds, the classifier produced real errors.
       expect(buffer.totalAppended).toBeGreaterThan(100_000)
       expect(frames.size).toBe(256)
       expect(pose.yawDeg).not.toBe(0)
+      expect(Number.isFinite(motion.xM)).toBe(true)
+      expect(Math.abs(motion.xM)).toBeLessThanOrEqual(4.001)
+      expect(Number.isFinite(result.errorDegX)).toBe(true)
     },
     120_000
   )
