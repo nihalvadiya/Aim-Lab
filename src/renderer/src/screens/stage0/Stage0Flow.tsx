@@ -82,7 +82,11 @@ function ProfileStep({ profile, setProfile, onValid, valid }: ProfileStepProps):
   }
 
   function setMouse(key: 'nominalDpi' | 'pollingHz', value: number): void {
-    const next = { ...profile, mouse: { ...profile.mouse, [key]: value } }
+    let next = { ...profile, mouse: { ...profile.mouse, [key]: value } }
+    // B3.1 has a single DPI field and B3.5 locks exactly that DPI: the
+    // nominal DPI the CPI audit checks against IS the DPI the assessment
+    // runs at. Keep the two representations of the one fact in sync.
+    if (key === 'nominalDpi') next = { ...next, dpi: value }
     setProfile(next)
     try {
       validateHardwareProfile(next)
@@ -102,7 +106,7 @@ function ProfileStep({ profile, setProfile, onValid, valid }: ProfileStepProps):
           Model <input value={profile.mouse.model} readOnly />
         </label>
         <label>
-          Nominal DPI (200–6400){' '}
+          DPI (200–6400, integer){' '}
           <input
             type="number"
             min={200}
@@ -110,7 +114,8 @@ function ProfileStep({ profile, setProfile, onValid, valid }: ProfileStepProps):
             step={1}
             value={profile.mouse.nominalDpi}
             onChange={(e) => setMouse('nominalDpi', Math.trunc(num(e.target.value)))}
-          />
+          />{' '}
+          <span className="note">whether Synapse exposes every integer step is unverified — confirm the DPI Synapse actually shows (B1.2)</span>
         </label>
         <label>
           Polling rate (Hz){' '}
@@ -430,6 +435,10 @@ function DisplayStep({ profile, verification, setVerification, onValid, valid }:
   }
 
   const vFov = vFovFromHFov(H_FOV_DEG, profile.monitorResolutionWidthPx / profile.monitorResolutionHeightPx)
+  // E9 (adds to B3.4): FOV behaviour at non-16:9 is unverified — show the
+  // same visible flag the viewport HUD shows (±1% around 16:9).
+  const aspect = profile.monitorResolutionWidthPx / profile.monitorResolutionHeightPx
+  const fovUnverified = Math.abs(aspect - 16 / 9) / (16 / 9) > 0.01
 
   return (
     <div>
@@ -438,6 +447,9 @@ function DisplayStep({ profile, verification, setVerification, onValid, valid }:
       <p>
         Aspect {profile.aspectRatio}, {profile.displayMode}. vFOV from 103° hFOV: <strong>{vFov.toFixed(2)}°</strong>
       </p>
+      {fovUnverified && (
+        <p className="verdict fail">WARN — FOV behaviour unverified at this aspect ratio (E9): the vFOV above assumes the verified 16:9 behaviour; cm/360 is unaffected</p>
+      )}
       <button type="button" onClick={computePxPerCm} disabled={pxPerCm !== null}>
         {pxPerCm === null ? 'Compute screen scale from resolution + diagonal' : `screen scale: ${pxPerCm.toFixed(2)} px/cm`}
       </button>

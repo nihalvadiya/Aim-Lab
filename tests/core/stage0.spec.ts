@@ -58,6 +58,13 @@ describe('validateHardwareProfile (B3.1)', () => {
     expect(() => validateHardwareProfile(validProfile({ dpi: 199 }))).toThrow(/200–6400/)
     expect(() => validateHardwareProfile(validProfile({ dpi: 6401 }))).toThrow(RangeError)
     expect(() => validateHardwareProfile(validProfile({ dpi: 800.5 }))).toThrow(RangeError)
+    // The nominal DPI the CPI audit compares against obeys the same range (B1.2).
+    expect(() =>
+      validateHardwareProfile(validProfile({ mouse: { ...DEATHADDER_ESSENTIAL_DEFAULTS, nominalDpi: 199 } }))
+    ).toThrow(/nominalDpi.*200–6400/)
+    expect(() =>
+      validateHardwareProfile(validProfile({ mouse: { ...DEATHADDER_ESSENTIAL_DEFAULTS, nominalDpi: 6400.5 } }))
+    ).toThrow(/nominalDpi/)
   })
 
   it('rejects non-positive polling and monitor fields', () => {

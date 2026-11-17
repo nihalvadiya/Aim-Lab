@@ -115,6 +115,11 @@ export function validateHardwareProfile(profile: HardwareProfile): void {
   if (!Number.isInteger(profile.dpi) || profile.dpi < DPI_MIN || profile.dpi > DPI_MAX) {
     throw new RangeError(`dpi must be an integer in ${DPI_MIN}–${DPI_MAX} (B1.2 user range)`)
   }
+  // B1.2: the nominal DPI (the value the CPI audit checks against) is a DPI
+  // of this mouse and obeys the same exact user range.
+  if (!Number.isInteger(profile.mouse.nominalDpi) || profile.mouse.nominalDpi < DPI_MIN || profile.mouse.nominalDpi > DPI_MAX) {
+    throw new RangeError(`mouse.nominalDpi must be an integer in ${DPI_MIN}–${DPI_MAX} (B1.2 user range)`)
+  }
   if (!Number.isFinite(profile.mouse.pollingHz) || profile.mouse.pollingHz <= 0) {
     throw new RangeError('pollingHz must be a positive finite number')
   }
