@@ -4,7 +4,7 @@ Maps every numbered section, sub-point, metric, stage, screen, test and feature 
 
 Status legend: `todo` = not started, `done` = implemented, `verified` = implemented and covered by a passing test/verification.
 
-Current evaluation at milestone: **Milestone 3 — complete** (raw input + three-loop architecture + latency HUD: `src/input/*`, `src/render/*`, `src/rt/*`, `src/renderer/src/viewport.ts`, telemetry worker; 98 tests green; zero-alloc + determinism blocking tests live). Waiting on user "continue" for Milestone 4 (Stage 0 calibration).
+Current evaluation at milestone: **Milestone 4 — complete** (Stage 0 calibration: `core/cpi.ts`, `core/display.ts`, `core/stage0.ts`, `src/main/store.ts` (SQLite primary + reported JSON fallback via child-process capability probe), Stage 0 stepper screen, storage IPC; 142 tests passing + 2 honestly-skipped (SQLite path skip-guarded under local node 20, runs on CI node 22); `core/**` coverage still 100/100/100/100). Waiting on user "continue" for Milestone 5 (scene, targets, hit testing, crosshair editor).
 
 ## A. PART A process gates (these gate the build; not files in the app)
 
@@ -37,11 +37,11 @@ Current evaluation at milestone: **Milestone 3 — complete** (raw input + three
 | B1.1 | yaw 0.07°/count, formulas (cm/360, sens-from-cm, eDPI, deg/count), golden 800×0.35=46.65 | `core/sensitivity.ts` + goldens test (Milestone 2); `data/verified/` | verified |
 | B1.1 (E2) | FOV 103° h@16:9; vFOV derivation; aspect-ratio behaviour (E9) | `core/fov.ts` (planned); Phase 0 item 3 | todo |
 | B1.1+E2 | two multipliers: ADS mult + Scoped mult (both in Recommendation) | `core/scoping.ts`, `Recommendation` type | todo |
-| B1.2 | DeathAdder Essential facts + conflict handling (sensor unknown, DPI 200–6400, 220 IPS warning) | setup screen, sensor-guard, hardware profile | todo |
+| B1.2 | DeathAdder Essential facts + conflict handling (sensor unknown, DPI 200–6400, 220 IPS warning) | `core/stage0.ts` (`DEATHADDER_ESSENTIAL_DEFAULTS` from `data/verified/10-deathadder.json`; DPI integer 200–6400 enforced; sensor 'unconfirmed', no branch on it; 220 IPS carried in the profile), Stage 0 ProfileStep; live sensor-guard warning at the trial milestone | partial (sensor guard → M5) |
 | B1.3 | weapon seed data with conflicts to resolve at build time | `data/verified/weapons.json` (Phase 0 item 7) | todo |
 | B1.4 | enemy highlight colours, approximate defaults flagged, calibration tool | colour calibration tool (10.3/12.6) | todo |
 | B1.5 | ScopeModel A/B(+E3 Model C), Scope Calibration Wizard, blocked scoped recommendations | `core/scoping.ts`, wizard screen | todo |
-| B1.5 | sens field precision assumption (3 decimals, from `valorant.config.json`, confirm note) | `valorant.config.json` + `core/sensitivity.ts` (SENS_DECIMALS), spec asserts constants | partial (setup-screen note later) |
+| B1.5 | sens field precision assumption (3 decimals, from `valorant.config.json`, confirm note) | `valorant.config.json` + `core/sensitivity.ts` (SENS_DECIMALS), `validateHardwareProfile` rejects > 3 decimals, ProfileStep shows the one-time "confirm the value in your Valorant client" note at the sens field | verified |
 | B1.5 | parametric `hitboxes.json` + Angular Size Reference tool | `hitboxes.json`, tool screen | todo |
 
 ## B.3 PART B 2 — tech stack & architecture
@@ -52,7 +52,7 @@ Current evaluation at milestone: **Milestone 3 — complete** (raw input + three
 | B2 | Three.js WebGL2, desynchronized, instanced, zero allocations in frame/input loops | `src/renderer/src/viewport.ts` (WebGL2 context with `desynchronized: true`); zero-alloc blocking test `tests/render/zero-alloc.test.ts` (60 s run, forced-GC heap delta ≤ 2 MB, green); instancing lands with the scene (Milestone 5) | done (instancing → M5) |
 | B2 | pointer lock unadjustedMovement:true; blocking warning + Windows checklist if unsupported (+E8 promise/permission handling) | `src/renderer/src/viewport.ts` (E8 flow: promise rejection handled, NotSupportedError → `RAW_INPUT_WARNING` panel + acknowledged 'adjusted' fall-back marked `inputMode: adjusted`), `src/main/index.ts` (pointerLock permission handler, own window only) | done |
 | B2 | Web Worker for telemetry/stats/persistence; render never waits | `src/renderer/src/worker/telemetry.worker.ts` + `telemetry-core.ts` (batch stats), `ViewportHandle.flushToWorker()` (ring drain → postMessage); persistence via main process at Milestone 6 | partial (persistence → M6) |
-| B2 | better-sqlite3 storage, export CSV/JSON, local-only | `better-sqlite3@13.2.0` pinned (not exercised until Milestone 6/11); `src/main/store.ts` | todo |
+| B2 | better-sqlite3 storage, export CSV/JSON, local-only | `src/main/store.ts` (`openStore`: SQLite primary via better-sqlite3 in the main process; **child-process capability probe before requiring** — the native binding hard-crashes plain node 20 with an uncatchable access violation, so a probe failure falls back to a JSON file with a reported reason; `storageMode` + `fallbackReason` surfaced over IPC `stage0:save`/`stage0:load`/`storage:mode`, shown in the UI); better-sqlite3 verified loading inside Electron 45 (node 24.22.3, ABI 150 — `tools/probe-sqlite-electron.cjs`); no Electron-ABI prebuild exists and local native compile is impossible (no Visual Studio) — recorded limitation; tests `tests/main/store.spec.ts` (SQLite persistence skip-guarded by the probe locally, runs on CI node 22; JSON path always tested) | partial (CSV/JSON export → verdict screen) |
 | B2 | stats validated vs SciPy goldens | stats tests | todo |
 | B2 | LLM: Anthropic API, key in keychain (E17 cost controls), Sonnet default / Opus option, tool calling, JSON-schema-constrained output; corrected IDs per Phase 0 item 13 (`claude-sonnet-5-5` default / `claude-opus-5-5` verdict) | `@anthropic-ai/sdk@1.9.0` pinned; `src/analyst/*` at Milestone 10 | todo |
 | B2 | offline rules-based analyst, same schema | `src/analyst/offline.ts` | todo |
@@ -71,11 +71,11 @@ Current evaluation at milestone: **Milestone 3 — complete** (raw input + three
 
 | Ref | Item | Implementing files / tests | Status |
 |---|---|---|---|
-| B3.1 | hardware profile form | setup screen | todo |
-| B3.2 | CPI audit: measured counts, mean/spread, >2% deviation rule | CPI audit screen + `core/cpi.ts` | todo |
-| B3.3 | Windows checklist manual checkboxes | setup screen | todo |
-| B3.4 | display calibration, vFOV, ruler overlay | setup screen | todo |
-| B3.5 | constant-DPI rule: DPI locked per assessment; solver works in cm/360 | session manager | todo |
+| B3.1 | hardware profile form | `core/stage0.ts` (`HardwareProfile`, `validateHardwareProfile`, `DEATHADDER_ESSENTIAL_DEFAULTS` pre-filled from `data/verified/10-deathadder.json`, sensor model hard-coded 'unconfirmed' with no logic branching on it), `src/renderer/src/screens/stage0/Stage0Flow.tsx` (ProfileStep), persisted via `src/main/store.ts` + `window.aimlab.saveStage0/loadStage0`; tests `tests/core/stage0.spec.ts`, `tests/main/store.spec.ts` | verified |
+| B3.2 | CPI audit: measured counts, mean/spread, >2% deviation rule | `core/cpi.ts` (`trialCpi`, `summarizeCpiAudit` — mean, sample std dev, spread, deviation, `useMeasuredCpi` **strict > 2%** pinned by boundary tests — `effectiveCpi`, `countsFromDeltas` per-event `hypot(dx,dy)` path length); `Stage0Flow.tsx` CpiStep captures raw counts under raw pointer lock (`unadjustedMovement: true`, refused otherwise — see CHANGELOG); tests `tests/core/cpi.spec.ts` | verified |
+| B3.3 | Windows checklist manual checkboxes | `core/stage0.ts` (`initialWindowsChecklist` — the 5 specified items incl. pointer precision, 6-of-11 speed, raw input, Synapse polling 1000 Hz, no sensitivity stages; `confirmAutoItem` for the app-verifiable raw-input item with evidence string; `checklistComplete`), ChecklistStep UI; tests `tests/core/stage0.spec.ts` | verified |
+| B3.4 | display calibration, vFOV, ruler overlay | `core/display.ts` (`pxPerCmFromMonitor`, `expectedTickSeparationCm`, `verifyViewportFov` — 2% inclusive tolerance, starting default per A.2 item 15); vFOV via `core/sensitivity.ts` `vFovFromHFov` with the E9 reference values pinned (16:9 → 70.53°, 16:10 → 76.32°, 4:3 → 86.63°); DisplayStep ruler overlay places every tick at its exact projected `angleToPixels(i°)` position (tan projection is superlinear — see CHANGELOG); tests `tests/core/display.spec.ts` | verified |
+| B3.5 | constant-DPI rule: DPI locked per assessment; solver works in cm/360 | `core/stage0.ts` (`dpiChangeInvalidates`, DPI-lock LockStep showing the effective CPI the calculations will use); solver-side cm/360 search lands with the solver (M7) | partial (cm/360 solver → M7) |
 
 ## B.6 PART B 4 — core math module
 
@@ -150,7 +150,7 @@ Current evaluation at milestone: **Milestone 3 — complete** (raw input + three
 | B10.1 | anti-slop rules | design tokens, review | todo |
 | B10.2 | typography: Barlow Condensed / IBM Plex Sans / JetBrains Mono, scale, contrast | tokens | todo |
 | B10.3 | colour tokens; shape+text redundancy; enemy colours + calibration tool; high-contrast & reduced-saturation; gamma check | `src/ui/tokens.css`, colour tool | todo |
-| B10.4 | 9 screens, each fully specified | `src/ui/screens/*` | todo |
+| B10.4 | 9 screens, each fully specified | `src/ui/screens/*`; Stage 0 screen (`src/renderer/src/screens/stage0/Stage0Flow.tsx`) is functional (vertical stepper, one task per screen, pass/fail verdicts, "why this matters" lines, B10.3 tokens) — full design pass at the UI milestone | partial (Stage 0 functional; remaining 8 screens → M11) |
 | B10.5 | interaction rules (10s start, 3s block results, failure framing, progress, pause Esc, skip, autosave, crash recovery, variety, keyboard-first, reduced motion) | app shell | todo |
 
 ## B.13 PART B 11 — skins
@@ -182,7 +182,7 @@ Current evaluation at milestone: **Milestone 3 — complete** (raw input + three
 | 1 | repo, tooling, strict TS, CI with blocking tests | verified — git repo, pinned deps, strict tsconfigs, eslint no-any, vitest 4.1.12, `.github/workflows/ci.yml` (lint+typecheck+test+build, windows-latest, node 22); blocking tests live: prompt integrity (A.1.1), version pins (A.2 item 14); `electron-vite build` emits all three bundles; electron binary smoke-launched |
 | 2 | core/sensitivity.ts + tests | verified — `core/sensitivity.ts` (all B4 functions + roundHalfUpDecimal tie rule + keepScopedFeelMultiplier + ScopeModel A/B/C + SYNAPSE_FACTORY_DPIS), `tests/core/sensitivity.spec.ts` (33 tests incl. monotonicity + tie-forced E5 ranking), `tests/audit/` (A.3 audit), 100% statements/branches/functions/lines coverage gate on `core/**` via `npm run test:coverage` in CI; re-check corrections in CHANGELOG; constants from `valorant.config.json`; tsconfig.node.json includes `core/**/*` |
 | 3 | raw input + three loops + latency HUD | verified — `src/input/types.ts` / `orientation.ts` / `ring-buffer.ts` / `input-loop.ts` (loop 1: coalesced-in-order per E8 + Phase 0 item 11 decision, 1 s events/s window, zero per-event allocation), `src/rt/hit.ts` (loop 2 seam: orientation-at-event snapshot + analytic ray), `src/render/frame-stats.ts` (allocation-free heapsort percentiles, p99<50% refresh, EventToFrameStats), `src/renderer/src/viewport.ts` (loop 3 + HUD at 4 Hz + E8 pointer-lock flow + WebGL2 desynchronized), `src/renderer/src/worker/telemetry-core.ts` + `telemetry.worker.ts` (worker scaffold, ES format), App.tsx mounts viewport; tests: 12 files / 98 tests green incl. `tests/input/determinism.spec.ts` (bit-identical replay), `tests/input/budget.spec.ts` (<0.2 ms/event), `tests/render/zero-alloc.test.ts` (60 s, ≤ 2 MB), `tests/render/frame-stats.spec.ts`, `tests/rt/hit.spec.ts`; core/** coverage still 100% |
-| 4 | Stage 0 calibration | todo |
+| 4 | Stage 0 calibration | verified — `core/cpi.ts` (CPI audit math, strict >2% rule pinned), `core/display.ts` (px/cm, ruler-tick separation, 2%-inclusive FOV verification, E9 vFOV refs), `core/stage0.ts` (profile validation with DPI 200–6400 + 3-decimal sens, DeathAdder defaults, 5-item Windows checklist with auto-verified raw-input item, constant-DPI rule), `src/main/store.ts` (SQLite primary with child-process capability probe, reported JSON fallback, IPC surface), `src/renderer/src/screens/stage0/Stage0Flow.tsx` (5-step stepper: Profile → CPI audit under raw pointer lock → Windows checklist → display ruler overlay → DPI lock); App.tsx home routes; tests: `tests/core/cpi.spec.ts`, `tests/core/display.spec.ts`, `tests/core/stage0.spec.ts`, `tests/main/store.spec.ts`; 142 passing + 2 probe-guarded skips; core/** coverage 100/100/100/100 |
 | 5 | scene, targets, hit testing, crosshair editor | todo |
 | 6 | weapon data model, fetch/verify pipeline, behaviours | todo |
 | 7 | Stages 1–2 + solver | todo |
@@ -204,7 +204,7 @@ Current evaluation at milestone: **Milestone 3 — complete** (raw input + three
 | E5 | rounding vs quantization limits; DPI ranking order; worked example | `core/sensitivity.ts` + spec (E5 worked example exact, ranking order test) | verified (math; UI later) |
 | E6 | flickDir/eAlong definitions; solver formula verified; per-direction gains; damping | solver + tests | todo |
 | E7 | Stage 1 ≥20/dir/bucket; pooled n≥30 across buckets; resumable sessions; 1.5s pacing default | stage runner | todo |
-| E8 | pointer-lock promise/permission/NotSupported handling; pointerrawupdate/coalesced decision; event ordering; timeStamp | `src/renderer/src/viewport.ts` (E8 flow: promise handled, NotSupportedError → blocking warning + acknowledged 'adjusted' fall-back, `inputMode` excluded from recommendations later), `src/input/input-loop.ts` (coalesced in order, parent not re-applied; `event.timeStamp` only — never Date.now()), `src/renderer/src/main` permission handler; `tools/input-rate/` (Phase 0); device-rate confirmation recurs at Stage 0 | done (device-rate check → Stage 0) |
+| E8 | pointer-lock promise/permission/NotSupported handling; pointerrawupdate/coalesced decision; event ordering; timeStamp | `src/renderer/src/viewport.ts` (E8 flow: promise handled, NotSupportedError → blocking warning + acknowledged 'adjusted' fall-back, `inputMode` excluded from recommendations later), `src/input/input-loop.ts` (coalesced in order, parent not re-applied; `event.timeStamp` only — never Date.now()), `src/renderer/src/main` permission handler; `tools/input-rate/` (Phase 0); Stage 0 device-rate confirmation: `Stage0Flow.tsx` ChecklistStep auto-verifies raw input (raw pointer lock attempt → evidence string) and CpiStep refuses adjusted-input capture for the CPI measurement | done |
 | E9 | non-16:9 FOV unverified; locked-axis setting; vFOV references; cm/360 unaffected note | `core/fov.ts`, setting | todo |
 | E10 | Stage 9 purpose wording | stage text | verified |
 | E11 | n≥30 definition, exclusions, CI in tool results | metrics + analyst tools | todo |

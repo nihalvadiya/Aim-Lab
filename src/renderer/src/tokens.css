@@ -63,3 +63,82 @@ button {
 button:hover {
   border-color: var(--accent);
 }
+
+/* Milestone 4: Stage 0 stepper. */
+.home-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.viewport-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stage0 {
+  max-width: 760px;
+}
+
+.stepper {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 24px;
+}
+
+.stepper button {
+  margin: 0;
+}
+
+.stepper li.current button {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.stepper li.done button {
+  color: var(--text-2);
+}
+
+.stage0 fieldset {
+  border: 1px solid var(--line);
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage0 label input,
+.stage0 label select {
+  margin-left: 8px;
+  background: var(--ink-800);
+  border: 1px solid var(--line);
+  color: var(--text-1);
+  padding: 4px 8px;
+}
+
+.stage0 .why,
+.stage0 .note {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.stage0 .verdict {
+  font-size: 14px;
+}
+
+.stage0 .verdict.pass {
+  color: var(--signal-hit);
+}
+
+.stage0 .verdict.fail {
+  color: var(--signal-miss);
+}
+
+.step-nav {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}

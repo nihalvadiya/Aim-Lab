@@ -1,7 +1,14 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
-// Preload bridge: expanded in Milestone 3 (input pipeline IPC) and later.
-// Keep the surface minimal; nothing beyond what the renderer needs.
+/**
+ * Preload bridge. Surface stays minimal: Stage 0 persistence and the
+ * storage-mode indicator (SQLite primary, reported JSON fallback).
+ */
 contextBridge.exposeInMainWorld('aimlab', {
-  version: process.versions.electron
+  version: process.versions.electron,
+  saveStage0: (payload: unknown): Promise<'sqlite' | 'json'> => ipcRenderer.invoke('stage0:save', payload),
+  loadStage0: (): Promise<{ payload: unknown; storageMode: 'sqlite' | 'json'; fallbackReason: string | null }> =>
+    ipcRenderer.invoke('stage0:load'),
+  getStorageMode: (): Promise<{ storageMode: 'sqlite' | 'json'; fallbackReason: string | null }> =>
+    ipcRenderer.invoke('storage:mode')
 })
