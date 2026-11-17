@@ -11,6 +11,7 @@
     "recoilResetMs": 400,
     "spreadRecoveryDegPerSec": 4,
     "scopeInTimeSeconds": 0.5,
+    "unscopeTimeSeconds": 0,
     "landingSpreadPenaltyDeg": 7,
     "landingSpreadWindowSeconds": 0.225,
     "bloomToMaxShots": 5,
@@ -19,7 +20,7 @@
     "recoilDriftMaxDeg": 1.0,
     "baseHealthHp": 100,
     "shieldAbsorption": 0.66,
-    "_note": "recoilResetMs, spreadRecoveryDegPerSec, scopeInTimeSeconds, bloomToMaxShots and the recoil shape parameters (climb/drift) are UNVERIFIED starting defaults (no published values; the verified qualitative facts are: spread grows from the first-shot cone toward a per-gun max during continuous fire and recovers after a pause; recoil is a vertical pull with horizontal drift). landingSpreadPenaltyDeg/Window are the patch 1.09 values recorded in data/verified/07-weapons.json accuracyModelNotes. baseHealthHp 100 and shieldAbsorption 0.66 are verified (Riot dev statement, wiki, multiple calculators)."
+    "_note": "recoilResetMs, spreadRecoveryDegPerSec, scopeInTimeSeconds, unscopeTimeSeconds, bloomToMaxShots and the recoil shape parameters (climb/drift) are UNVERIFIED starting defaults (no published values; the verified qualitative facts are: spread grows from the first-shot cone toward a per-gun max during continuous fire and recovers after a pause; recoil is a vertical pull with horizontal drift). unscopeTimeSeconds is 0: no source publishes a scope-out delay, so unscoping is modelled as instantaneous (scope-out completes at the release instant) per A.1.4; a measured value replaces it without code changes. landingSpreadPenaltyDeg/Window are the patch 1.09 values recorded in data/verified/07-weapons.json accuracyModelNotes. baseHealthHp 100 and shieldAbsorption 0.66 are verified (Riot dev statement, wiki, multiple calculators)."
   },
   "weapons": [
     {
@@ -36,7 +37,7 @@
       "maxSpreadDeg": 0.9,
       "movementInaccuracyDeg": { "crouchedMove": 0.8, "walking": 3, "running": 6, "airborne": 10 },
       "crouchSpreadMultiplier": 0.85,
-      "zoom": { "type": "ads", "levels": [1.25], "scopeInTimeSeconds": null },
+      "zoom": { "type": "ads", "levels": [1.25], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 20, "head": 156, "body": 39, "leg": 33.15 },
@@ -64,11 +65,11 @@
       "reloadPerBulletSeconds": null,
       "equipSeconds": 1.0,
       "firstShotAccuracyDeg": 0.25,
-      "adsFirstShotAccuracyDeg": 0.157,
+      "adsFirstShotAccuracyDeg": 0.1575,
       "maxSpreadDeg": 1.0,
       "movementInaccuracyDeg": { "crouchedMove": 0.8, "walking": 3, "running": 6, "airborne": 10 },
       "crouchSpreadMultiplier": 0.84,
-      "zoom": { "type": "ads", "levels": [1.25], "scopeInTimeSeconds": null },
+      "zoom": { "type": "ads", "levels": [1.25], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 160, "body": 40, "leg": 34 }
@@ -99,13 +100,13 @@
       "maxSpreadDeg": null,
       "movementInaccuracyDeg": null,
       "crouchSpreadMultiplier": null,
-      "zoom": { "type": "ads", "levels": [2.0], "scopeInTimeSeconds": null },
+      "zoom": { "type": "ads", "levels": [2.0], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 200, "body": 50, "leg": 42 }
       ],
       "wallPenetration": "Medium",
-      "runSpeedMultiplierEquipped": null,
+      "runSpeedMultiplierEquipped": 0.8,
       "adsRunSpeedMultiplier": 0.76,
       "cost": 2900,
       "sources": {
@@ -114,7 +115,7 @@
       },
       "patch": "13.10",
       "verifiedAt": "2026-11-17",
-      "unverified": ["fire mode (API null; assumed automatic)", "recoil/spray pattern", "max spread / movement inaccuracy penalties (not exposed)", "run speed multiplier while equipped (not exposed)", "zoom transition duration"]
+      "unverified": ["fire mode (API null; assumed automatic)", "recoil/spray pattern", "max spread / movement inaccuracy penalties (not exposed)", "zoom transition duration"]
     },
     {
       "name": "Spectre",
@@ -130,7 +131,7 @@
       "maxSpreadDeg": 1.4,
       "movementInaccuracyDeg": { "crouchedMove": 0.15, "walking": 1, "running": 2.5, "airborne": 10 },
       "crouchSpreadMultiplier": null,
-      "zoom": { "type": "ads", "levels": [1.15], "scopeInTimeSeconds": null },
+      "zoom": { "type": "ads", "levels": [1.15], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 15, "head": 78, "body": 26, "leg": 22.1 },
@@ -163,7 +164,7 @@
       "maxSpreadDeg": null,
       "movementInaccuracyDeg": null,
       "crouchSpreadMultiplier": 0.75,
-      "zoom": { "type": "none", "levels": [], "scopeInTimeSeconds": null },
+      "zoom": { "type": "none", "levels": [], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 30, "head": 105, "body": 30, "leg": 25.5 },
@@ -195,7 +196,7 @@
       "maxSpreadDeg": 5,
       "movementInaccuracyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 15 },
       "crouchSpreadMultiplier": 0.9,
-      "zoom": { "type": "scoped", "levels": [2.5, 5], "scopeInTimeSeconds": null },
+      "zoom": { "type": "scoped", "levels": [2.5, 5], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil pattern not published (mostly irrelevant: single shot)" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 255, "body": 150, "leg": 120 }
@@ -226,7 +227,7 @@
       "maxSpreadDeg": 1,
       "movementInaccuracyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 20 },
       "crouchSpreadMultiplier": 0.9,
-      "zoom": { "type": "scoped", "levels": [3.5], "scopeInTimeSeconds": null },
+      "zoom": { "type": "scoped", "levels": [3.5], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 202, "body": 101, "leg": 85.850006 }
@@ -257,7 +258,7 @@
       "maxSpreadDeg": 3.5,
       "movementInaccuracyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 20 },
       "crouchSpreadMultiplier": 0.9,
-      "zoom": { "type": "scoped", "levels": [3.5], "scopeInTimeSeconds": null },
+      "zoom": { "type": "scoped", "levels": [3.5], "scopeInTimeSeconds": null, "unscopeTimeSeconds": null },
       "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil pattern not published" },
       "damageRanges": [
         { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 238, "body": 140, "leg": 119 }

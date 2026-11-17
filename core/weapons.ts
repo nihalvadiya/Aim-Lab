@@ -67,6 +67,12 @@ export interface WeaponSpec {
     readonly levels: readonly number[]
     /** Scope-in delay in seconds; null when unverified (the approximate default applies, see approximateDefaults). */
     readonly scopeInTimeSeconds: number | null
+    /**
+     * Scope-out delay in seconds; null when unverified (the approximate
+     * default applies — 0, i.e. the optic returns to hipfire at the release
+     * instant, because no source publishes a scope-out delay).
+     */
+    readonly unscopeTimeSeconds: number | null
   }
   readonly recoil: {
     readonly pattern: 'approximate'
@@ -91,6 +97,7 @@ export interface WeaponsConfig {
     readonly recoilResetMs: number
     readonly spreadRecoveryDegPerSec: number
     readonly scopeInTimeSeconds: number
+    readonly unscopeTimeSeconds: number
     readonly landingSpreadPenaltyDeg: number
     readonly landingSpreadWindowSeconds: number
     readonly bloomToMaxShots: number

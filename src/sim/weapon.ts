@@ -26,6 +26,11 @@
  * - ADS (rifles/SMG) switches fire rate and spread cone immediately.
  * - Scoped weapons have a scope-in window (approximate default): during it
  *   the HIPFIRE cone applies; after it the scoped (perfect, standing) cone.
+ *   The scope-out window (B5.3 "unscope time"; approximate default 0 s, i.e.
+ *   the optic returns to hipfire at the release instant) keeps the scoped
+ *   cone for a measured non-zero delay; re-scoping inside it cancels the
+ *   scope-out without a second scope-in delay. Fire rate follows the zoom
+ *   input, not the optic state.
  *   The Operator's dual zoom (2.5x/5x) toggles between level indexes.
  * - Movement inaccuracy: standing 0, walking/running/airborne from the
  *   per-weapon table; crouched while moving uses the smaller crouchedMove
@@ -99,6 +104,7 @@ export class WeaponSim {
   private readonly recoilResetMs: number
   private readonly recoveryDegPerSec: number
   private readonly scopeInMs: number
+  private readonly unscopeMs: number
   private readonly landingPenaltyDeg: number
   private readonly landingWindowMs: number
   private readonly bloomPerShotDeg: number
@@ -123,6 +129,8 @@ export class WeaponSim {
   private recoveryFromMs = Infinity
   private scopedReady = false
   private scopedReadyAtMs = 0
+  /** End of a non-zero scope-out window (Infinity = no scope-out pending). */
+  private scopedUntilMs = Infinity
   private moveState: PlayerMoveState = 'standing'
   private crouched = false
   private landingUntilMs = -Infinity
@@ -135,6 +143,7 @@ export class WeaponSim {
     this.recoilResetMs = DEFAULTS.recoilResetMs
     this.recoveryDegPerSec = DEFAULTS.spreadRecoveryDegPerSec
     this.scopeInMs = (spec.zoom.scopeInTimeSeconds ?? DEFAULTS.scopeInTimeSeconds) * 1000
+    this.unscopeMs = (spec.zoom.unscopeTimeSeconds ?? DEFAULTS.unscopeTimeSeconds) * 1000
     this.landingPenaltyDeg = DEFAULTS.landingSpreadPenaltyDeg
     this.landingWindowMs = DEFAULTS.landingSpreadWindowSeconds * 1000
     this.climbMaxDeg = DEFAULTS.recoilClimbMaxDeg
@@ -229,28 +238,37 @@ export class WeaponSim {
     this.nextShotAtMs = Math.max(this.nextShotAtMs, this.stateUntilMs)
     this.zoomed = false
     this.scopedReady = false
+    this.scopedUntilMs = Infinity
     this.zoomLevel = 0
   }
 
   /**
    * Set the zoom state at `tMs` (right-click ADS / scope). No-op for
    * weapons without zoom (Ghost). Scoped weapons enter a scope-in window;
-   * during it the hipfire cone applies. ADS switches fire rate and cone
-   * immediately.
+   * during it the hipfire cone applies. Releasing the zoom starts the
+   * scope-out window (unverified default 0 s = the scoped cone ends at the
+   * release instant); re-scoping inside that window cancels it without a
+   * second scope-in delay. ADS switches fire rate and cone immediately.
    */
   setZoomed(tMs: number, on: boolean): void {
     this.shotsInLastCall = 0
     this.sync(tMs)
     if (this.spec.zoom.type === 'none' || on === this.zoomed) return
     this.zoomed = on
-    if (this.spec.zoom.type === 'scoped') {
-      if (on) {
-        this.scopedReadyAtMs = tMs + this.scopeInMs
-        this.scopedReady = false
-      } else {
-        this.scopedReady = false
-        this.zoomLevel = 0
-      }
+    if (this.spec.zoom.type !== 'scoped') return
+    if (on) {
+      // Re-scoping during a scope-out window cancels it: the optic never
+      // fully disengaged, so no second scope-in delay applies.
+      this.scopedUntilMs = Infinity
+      if (!this.scopedReady) this.scopedReadyAtMs = tMs + this.scopeInMs
+    } else if (this.unscopeMs <= 0) {
+      // Default: the optic returns to hipfire at the release instant.
+      this.scopedReady = false
+      this.zoomLevel = 0
+    } else {
+      // A measured scope-out time keeps the scoped cone until the window
+      // ends (symmetric with scope-in); the fire rate follows the input.
+      this.scopedUntilMs = tMs + this.unscopeMs
     }
   }
 
@@ -285,13 +303,13 @@ export class WeaponSim {
    * every state change syncs first and recovery is persisted in sync).
    */
   currentSpreadDeg(tEval: number = this.tMs): number {
-    // Base cone: scoped weapons use the scoped cone only AFTER the scope-in
-    // window (before it: hipfire); ADS weapons switch immediately.
-    const scopedReadyOrAds = this.spec.zoom.type !== 'scoped' || this.scopedReady
-    const base =
-      this.zoomed && scopedReadyOrAds && this.spec.adsFirstShotAccuracyDeg !== null
-        ? this.spec.adsFirstShotAccuracyDeg
-        : this.spec.firstShotAccuracyDeg
+    // The zoomed cone applies while the optic is engaged: for ADS the
+    // instant the zoom is held; for a scope only after the scope-in window,
+    // and (with a measured scope-out time) until that window ends even
+    // though the button is already released.
+    const scopedCone =
+      this.spec.zoom.type === 'scoped' ? this.scopedReady : this.zoomed && this.spec.adsFirstShotAccuracyDeg !== null
+    const base = scopedCone ? (this.spec.adsFirstShotAccuracyDeg as number) : this.spec.firstShotAccuracyDeg
     const move = movementPenaltyDeg(this.spec, this.moveState, this.crouched)
     const landing = tEval < this.landingUntilMs ? this.landingPenaltyDeg : 0
     const applyCrouch = this.crouched && this.moveState !== 'airborne' && this.spec.crouchSpreadMultiplier !== null
@@ -337,6 +355,13 @@ export class WeaponSim {
     // Scoped weapons: the scope-in window completing.
     if (this.zoomed && this.spec.zoom.type === 'scoped' && !this.scopedReady && tMs + EPS_MS >= this.scopedReadyAtMs) {
       this.scopedReady = true
+    }
+    // ... and a non-zero scope-out window completing (the 0 default has
+    // already completed at the release instant inside setZoomed).
+    if (this.spec.zoom.type === 'scoped' && this.scopedUntilMs !== Infinity && tMs + EPS_MS >= this.scopedUntilMs) {
+      this.scopedReady = false
+      this.zoomLevel = 0
+      this.scopedUntilMs = Infinity
     }
     // Automatic fire while held, at exact scheduled times.
     if (this.held && this.spec.fireMode === 'automatic') {

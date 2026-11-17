@@ -19,6 +19,11 @@ function liveFrom(w: WeaponSpec): LiveWeaponStats {
     reloadSeconds: w.reloadSeconds,
     equipSeconds: w.equipSeconds,
     adsFireRateRps: w.adsFireRateRps,
+    firstShotAccuracyDeg: w.firstShotAccuracyDeg,
+    adsFirstShotAccuracyDeg: w.adsFirstShotAccuracyDeg,
+    runSpeedMultiplierEquipped: w.runSpeedMultiplierEquipped,
+    adsRunSpeedMultiplier: w.adsRunSpeedMultiplier,
+    wallPenetration: w.wallPenetration,
     damageRanges: w.damageRanges.map((r) => ({ ...r })),
     level1Zoom: w.zoom.levels.length > 0 ? (w.zoom.levels[0] as number) : null
   }
@@ -38,6 +43,42 @@ function fetchReturning(data: unknown): typeof fetch {
       status: 200,
       json: async () => ({ data })
     }) as unknown as Response) as unknown as typeof fetch
+}
+
+/** A stored weapon mapped to the REAL valorant-api /v1/weapons entry shape. */
+function apiFrom(w: WeaponSpec): unknown {
+  return {
+    displayName: w.name,
+    weaponStats: {
+      fireRate: w.fireRateRps,
+      magazineSize: w.magazine,
+      reloadTimeSeconds: w.reloadSeconds,
+      equipTimeSeconds: w.equipSeconds,
+      firstBulletAccuracy: w.firstShotAccuracyDeg,
+      runSpeedMultiplier: w.runSpeedMultiplierEquipped,
+      wallPenetration: `EWallPenetrationDisplayType::${w.wallPenetration}`,
+      fireMode: w.fireMode === 'semi' ? 'EWeaponFireModeDisplayType::SemiAutomatic' : null,
+      adsStats:
+        w.zoom.type === 'none'
+          ? null
+          : {
+              fireRate: w.adsFireRateRps,
+              zoomMultiplier: w.zoom.levels[0],
+              runSpeedMultiplier: w.adsRunSpeedMultiplier,
+              // The datamine reports -1 where our model carries "perfect" (0).
+              firstBulletAccuracy: w.adsFirstShotAccuracyDeg === 0 ? -1 : w.adsFirstShotAccuracyDeg
+            },
+      // NOTE: nested under weaponStats — the shape the live endpoint actually
+      // returns. A top-level damageRanges fixture once hid a mapping bug.
+      damageRanges: w.damageRanges.map((r) => ({
+        rangeStartMeters: r.rangeStartMeters,
+        rangeEndMeters: r.rangeEndMeters,
+        headDamage: r.head,
+        bodyDamage: r.body,
+        legDamage: r.leg
+      }))
+    }
+  }
 }
 
 describe('statusFor', () => {
@@ -69,19 +110,8 @@ describe('verifyWeaponData (non-blocking, stale-gated)', () => {
     expect(r.status.stale).toBe(false)
   })
 
-  it('a stale dataset fetches and reports zero diffs when live values match', async () => {
-    // Build a valorant-api-shaped response from the stored config.
-    const data = WEAPONS_CONFIG.weapons.map((w) => ({
-      displayName: w.name,
-      weaponStats: {
-        fireRate: w.fireRateRps,
-        magazineSize: w.magazine,
-        reloadTimeSeconds: w.reloadSeconds,
-        equipTimeSeconds: w.equipSeconds,
-        adsStats: w.adsFireRateRps === null ? null : { fireRate: w.adsFireRateRps, zoomMultiplier: w.zoom.levels[0] ?? null }
-      },
-      damageRanges: w.damageRanges.map((r) => ({ rangeStartMeters: r.rangeStartMeters, rangeEndMeters: r.rangeEndMeters, headDamage: r.head, bodyDamage: r.body, legDamage: r.leg }))
-    }))
+  it('a stale dataset fetches and reports zero diffs when live values match (real API shape)', async () => {
+    const data = WEAPONS_CONFIG.weapons.map(apiFrom)
     const r = await verifyWeaponData(BASE + 40 * DAY_MS, fetchReturning(data))
     expect(r.fetched).toBe(true)
     expect(r.error).toBeNull()
@@ -92,17 +122,11 @@ describe('verifyWeaponData (non-blocking, stale-gated)', () => {
   })
 
   it('a stale dataset with a changed magazine reports a golden diff and needsReview', async () => {
-    const data = WEAPONS_CONFIG.weapons.map((w) => ({
-      displayName: w.name,
-      weaponStats: {
-        fireRate: w.fireRateRps,
-        magazineSize: w.name === 'Vandal' ? 30 : w.magazine,
-        reloadTimeSeconds: w.reloadSeconds,
-        equipTimeSeconds: w.equipSeconds,
-        adsStats: w.adsFireRateRps === null ? null : { fireRate: w.adsFireRateRps, zoomMultiplier: w.zoom.levels[0] ?? null }
-      },
-      damageRanges: w.damageRanges.map((r) => ({ rangeStartMeters: r.rangeStartMeters, rangeEndMeters: r.rangeEndMeters, headDamage: r.head, bodyDamage: r.body, legDamage: r.leg }))
-    }))
+    const data = WEAPONS_CONFIG.weapons.map((w) => {
+      const api = apiFrom(w) as { displayName: string; weaponStats: { magazineSize: number } }
+      if (w.name === 'Vandal') api.weaponStats.magazineSize = 30
+      return api
+    })
     const r = await verifyWeaponData(BASE + 40 * DAY_MS, fetchReturning(data))
     expect(r.needsReview).toBe(true)
     expect(r.diffs).toEqual([{ weapon: 'Vandal', field: 'magazine', current: '25', live: '30' }])
@@ -129,39 +153,79 @@ describe('verifyWeaponData (non-blocking, stale-gated)', () => {
 })
 
 describe('fetchLiveStats (valorant-api mapping)', () => {
-  it('maps the API shape, skipping melee entries (weaponStats null)', async () => {
+  it('maps the REAL API shape (damage bands nested under weaponStats), skipping melee entries', async () => {
     const data = [
-      {
-        displayName: 'Melee Knife',
-        weaponStats: null,
-        damageRanges: []
-      },
+      { displayName: 'Melee Knife', weaponStats: null },
       {
         displayName: 'Ghost',
-        weaponStats: { fireRate: 6.75, magazineSize: 13, reloadTimeSeconds: 1.5, equipTimeSeconds: 0.75, adsStats: null },
-        damageRanges: [{ rangeStartMeters: 0, rangeEndMeters: 30, headDamage: 105, bodyDamage: 30, legDamage: 25.5 }]
+        weaponStats: {
+          fireRate: 6.75,
+          magazineSize: 13,
+          reloadTimeSeconds: 1.5,
+          equipTimeSeconds: 0.75,
+          firstBulletAccuracy: 0.3,
+          runSpeedMultiplier: 0.85,
+          wallPenetration: 'EWallPenetrationDisplayType::Medium',
+          adsStats: null,
+          damageRanges: [{ rangeStartMeters: 0, rangeEndMeters: 30, headDamage: 105, bodyDamage: 30, legDamage: 25.5 }]
+        }
       },
       {
         displayName: 'Phantom',
-        weaponStats: { fireRate: 11, magazineSize: 30, reloadTimeSeconds: 2.5, equipTimeSeconds: 1.0, adsStats: { fireRate: 9.9, zoomMultiplier: 1.25 } },
-        damageRanges: [{ rangeStartMeters: 0, rangeEndMeters: 20, headDamage: 156, bodyDamage: 39, legDamage: 33.15 }]
+        weaponStats: {
+          fireRate: 11,
+          magazineSize: 30,
+          reloadTimeSeconds: 2.5,
+          equipTimeSeconds: 1.0,
+          firstBulletAccuracy: 0.2,
+          runSpeedMultiplier: 0.8,
+          wallPenetration: 'EWallPenetrationDisplayType::Medium',
+          adsStats: { fireRate: 9.9, zoomMultiplier: 1.25, runSpeedMultiplier: 0.76, firstBulletAccuracy: 0.11000001 },
+          damageRanges: [{ rangeStartMeters: 0, rangeEndMeters: 20, headDamage: 156, bodyDamage: 39, legDamage: 33.15 }]
+        }
+      },
+      {
+        displayName: 'Operator',
+        weaponStats: {
+          fireRate: 0.6,
+          magazineSize: 5,
+          reloadTimeSeconds: 3.7,
+          equipTimeSeconds: 1.5,
+          firstBulletAccuracy: 5,
+          runSpeedMultiplier: 0.76,
+          wallPenetration: 'EWallPenetrationDisplayType::High',
+          adsStats: { fireRate: 0.6, zoomMultiplier: 2.5, runSpeedMultiplier: 0.72, firstBulletAccuracy: -1 },
+          damageRanges: [{ rangeStartMeters: 0, rangeEndMeters: 50, headDamage: 255, bodyDamage: 150, legDamage: 120 }]
+        }
       }
     ]
     const m = await fetchLiveStats(fetchReturning(data))
-    expect(m.size).toBe(2)
+    expect(m.size).toBe(3)
     expect(m.has('Melee Knife')).toBe(false)
-    const ghost = m.get('Ghost')
-    expect(ghost).toEqual({
+    expect(m.get('Ghost')).toEqual({
       fireRateRps: 6.75,
       magazine: 13,
       reloadSeconds: 1.5,
       equipSeconds: 0.75,
       adsFireRateRps: null,
+      firstShotAccuracyDeg: 0.3,
+      adsFirstShotAccuracyDeg: null,
+      runSpeedMultiplierEquipped: 0.85,
+      adsRunSpeedMultiplier: null,
+      wallPenetration: 'Medium',
       damageRanges: [{ rangeStartMeters: 0, rangeEndMeters: 30, head: 105, body: 30, leg: 25.5 }],
       level1Zoom: null
     })
-    expect(m.get('Phantom')?.level1Zoom).toBe(1.25)
-    expect(m.get('Phantom')?.adsFireRateRps).toBe(9.9)
+    const phantom = m.get('Phantom')
+    expect(phantom?.level1Zoom).toBe(1.25)
+    expect(phantom?.adsFireRateRps).toBe(9.9)
+    expect(phantom?.firstShotAccuracyDeg).toBe(0.2)
+    expect(phantom?.adsFirstShotAccuracyDeg).toBeCloseTo(0.11, 7)
+    expect(phantom?.runSpeedMultiplierEquipped).toBe(0.8)
+    expect(phantom?.adsRunSpeedMultiplier).toBe(0.76)
+    expect(phantom?.wallPenetration).toBe('Medium')
+    // -1 in the datamine means "no value" (sniper ADS is perfectly accurate).
+    expect(m.get('Operator')?.adsFirstShotAccuracyDeg).toBe(0)
   })
 })
 
@@ -218,5 +282,43 @@ describe('diffLive', () => {
     const vandal = m.get('Vandal') as LiveWeaponStats
     m.set('Vandal', { ...vandal, fireRateRps: 9.75 + 1e-12 })
     expect(diffLive(WEAPONS_CONFIG.weapons, m)).toEqual([])
+  })
+
+  it('datamine float32 noise (0.11000001 for 0.11) is not a diff', () => {
+    const m = liveMapFromConfig()
+    const phantom = m.get('Phantom') as LiveWeaponStats
+    m.set('Phantom', { ...phantom, adsFirstShotAccuracyDeg: 0.11000001 })
+    expect(diffLive(WEAPONS_CONFIG.weapons, m)).toEqual([])
+  })
+
+  it('Phase 0 item-7 fields are all diffed: first-shot cone, run speeds, wall penetration', () => {
+    const m = liveMapFromConfig()
+    const phantom = m.get('Phantom') as LiveWeaponStats
+    m.set('Phantom', {
+      ...phantom,
+      firstShotAccuracyDeg: 0.22,
+      adsFirstShotAccuracyDeg: 0.12,
+      runSpeedMultiplierEquipped: 0.85,
+      adsRunSpeedMultiplier: 0.8,
+      wallPenetration: 'High'
+    })
+    const diffs = diffLive(WEAPONS_CONFIG.weapons, m)
+    expect(diffs).toContainEqual({ weapon: 'Phantom', field: 'firstShotAccuracyDeg', current: '0.2', live: '0.22' })
+    expect(diffs).toContainEqual({ weapon: 'Phantom', field: 'adsFirstShotAccuracyDeg', current: '0.11', live: '0.12' })
+    expect(diffs).toContainEqual({ weapon: 'Phantom', field: 'runSpeedMultiplierEquipped', current: '0.8', live: '0.85' })
+    expect(diffs).toContainEqual({ weapon: 'Phantom', field: 'adsRunSpeedMultiplier', current: '0.76', live: '0.8' })
+    expect(diffs).toContainEqual({ weapon: 'Phantom', field: 'wallPenetration', current: 'Medium', live: 'High' })
+  })
+
+  it('a value the stored data lacks while the live datamine has it is a diff (never silently accepted)', () => {
+    const m = liveMapFromConfig()
+    const warden = m.get('Warden') as LiveWeaponStats
+    m.set('Warden', { ...warden, runSpeedMultiplierEquipped: null })
+    expect(diffLive(WEAPONS_CONFIG.weapons, m)).toContainEqual({
+      weapon: 'Warden',
+      field: 'runSpeedMultiplierEquipped',
+      current: '0.8',
+      live: 'none'
+    })
   })
 })

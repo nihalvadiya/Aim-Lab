@@ -28,7 +28,7 @@
       "cost": 2900,
       "firstShotAccuracy": {
         "hipfireSpreadDeg": 0.25,
-        "adsSpreadDeg": 0.157,
+        "adsSpreadDeg": 0.1575,
         "behaviour": "No gun in Valorant is pixel-perfect on the first shot except snipers in ADS/standing; 0.25 deg is the Vandal's standing first-shot error cone. Crouch multiplier x0.84 (0.25->0.21).",
         "source": "valorant-api firstBulletAccuracy 0.25 / adsStats.firstBulletAccuracy 0.1575; fandom Vandal spread table 0.25/0.157"
       },
@@ -286,7 +286,7 @@
         "hipfireSpreadDeg": 0.15,
         "adsSpreadDeg": 0.04,
         "behaviour": "Battle rifle added in patch 13.06; the 13.09 buff changed only recoil/spread (damage and fire rate unchanged). fireMode is not exposed by valorant-api (null) - assumed automatic, flagged unverified. ADS fire rate unchanged at 6.5 (datamine adsStats.fireRate = fireRate).",
-        "source": "valorant-api /v1/weapons fetched 2026-11-17 (fireRate 6.5, magazineSize 18, reloadTimeSeconds 2.5, equipTimeSeconds 1.0, firstBulletAccuracy 0.15, adsStats: zoomMultiplier 2.0, fireRate 6.5, runSpeedMultiplier 0.76, firstBulletAccuracy 0.04, damageRanges 200/50/42 single 0-50 m band)"
+        "source": "valorant-api /v1/weapons fetched 2026-11-17 (fireRate 6.5, magazineSize 18, reloadTimeSeconds 2.5, equipTimeSeconds 1.0, firstBulletAccuracy 0.15, runSpeedMultiplier 0.8, adsStats: zoomMultiplier 2.0, fireRate 6.5, runSpeedMultiplier 0.76, firstBulletAccuracy 0.04, damageRanges 200/50/42 single 0-50 m band). The hip runSpeedMultiplier 0.8 was present in the same fetch but initially omitted from this entry; recorded during the Milestone 6 sanity pass."
       },
       "maxSpreadDeg": null,
       "movementInaccuracyPenaltyDeg": null,
@@ -296,14 +296,14 @@
       "adsStats": { "zoomMultiplier": 2.0, "fireRateRps": 6.5, "runSpeedMultiplier": 0.76, "firstBulletAccuracyDeg": 0.04 },
       "scopeStats": { "type": "ADS (no scope)", "zoomTransitionDurationSeconds": null, "unverified": "zoom transition duration not exposed by valorant-api" },
       "wallPenetration": "Medium",
-      "runSpeedMultiplierEquipped": null,
+      "runSpeedMultiplierEquipped": 0.8,
       "sources": {
         "core": "https://valorant-api.com/v1/weapons (2026-11-17, fetch during Milestone 6)",
         "crossCheck": "Phase 0 item 6 (data/verified/06-zoom-levels.json: zoom 2.0x, fire rate 6.5 unchanged in ADS, added patch 13.06) + community damage-calculator cross-check 2026-11-17 (200/50/42, 18-round magazine, medium penetration)"
       },
       "patch": "13.10",
       "verifiedAt": "2026-11-17",
-      "unverified": ["fire mode (API null; assumed automatic)", "recoil/spray pattern", "max spread / movement inaccuracy penalties (not exposed by valorant-api or wiki)", "run speed multiplier while equipped (not exposed)", "zoom transition duration", "equipSecondsAlt"]
+      "unverified": ["fire mode (API null; assumed automatic)", "recoil/spray pattern", "max spread / movement inaccuracy penalties (not exposed by valorant-api or wiki)", "zoom transition duration", "equipSecondsAlt"]
     }
   ],
   "conflictResolutions": [

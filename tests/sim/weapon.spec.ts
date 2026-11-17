@@ -500,6 +500,58 @@ describe('scoped weapons (scope-in window, dual zoom)', () => {
     sim.advanceTo(2000)
     expect(sim.currentSpreadDeg()).toBeCloseTo(0, 12)
   })
+
+  it('no shipped weapon publishes an unscope duration; the default 0 ends the scoped cone at the release instant', () => {
+    for (const w of [PHANTOM, VANDAL, WARDEN, SPECTRE, OPERATOR, MARSHAL, GHOST]) {
+      expect(w.zoom.unscopeTimeSeconds).toBeNull()
+    }
+    const sim = new WeaponSim(OPERATOR)
+    sim.advanceTo(1500)
+    sim.setZoomed(1500, true)
+    sim.advanceTo(2050)
+    expect(sim.currentSpreadDeg()).toBeCloseTo(0, 12)
+    sim.setZoomed(2050, false)
+    expect(sim.zoomed).toBe(false)
+    expect(sim.currentSpreadDeg()).toBeCloseTo(5, 12)
+  })
+
+  it('a measured scope-out time keeps the scoped cone until the window ends (B5.3 unscope time)', () => {
+    const SLOW_OUT: WeaponSpec = { ...OPERATOR, zoom: { ...OPERATOR.zoom, unscopeTimeSeconds: 0.2 } }
+    const sim = new WeaponSim(SLOW_OUT)
+    sim.advanceTo(1500)
+    sim.setZoomed(1500, true)
+    sim.advanceTo(2050)
+    sim.toggleZoomLevel(2050)
+    expect(sim.zoomLevel).toBe(1)
+    sim.setZoomed(2050, false)
+    // The optic is symmetric with scope-in: still scoped for 200 ms.
+    sim.advanceTo(2249.999)
+    expect(sim.currentSpreadDeg()).toBeCloseTo(0, 9)
+    // Firing inside the window samples the scoped cone even though the
+    // button is released (fire rate follows the input).
+    expect(sim.pressFire(2249.999)).toBe(1)
+    expect(sim.shotAt(0).zoomed).toBe(false)
+    expect(sim.shotAt(0).scopedReady).toBe(true)
+    expect(sim.shotAt(0).spreadDeg).toBeCloseTo(0, 9)
+    // Window end: hipfire cone and the zoom level resets.
+    sim.advanceTo(2250)
+    expect(sim.currentSpreadDeg()).toBeCloseTo(5, 12)
+    expect(sim.zoomLevel).toBe(0)
+  })
+
+  it('re-scoping inside the scope-out window cancels it with no second scope-in delay', () => {
+    const SLOW_OUT: WeaponSpec = { ...OPERATOR, zoom: { ...OPERATOR.zoom, unscopeTimeSeconds: 0.2 } }
+    const sim = new WeaponSim(SLOW_OUT)
+    sim.advanceTo(1500)
+    sim.setZoomed(1500, true)
+    sim.advanceTo(2050)
+    sim.setZoomed(2050, false)
+    sim.advanceTo(2100)
+    expect(sim.currentSpreadDeg()).toBeCloseTo(0, 12)
+    sim.setZoomed(2100, true) // the optic never fully disengaged
+    sim.advanceTo(2101)
+    expect(sim.currentSpreadDeg()).toBeCloseTo(0, 12) // no 0.5 s scope-in wait
+  })
 })
 
 describe('bloom and recoil shape (unverified defaults)', () => {

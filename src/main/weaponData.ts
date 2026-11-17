@@ -29,7 +29,18 @@ export interface LiveWeaponStats {
   magazine: number
   reloadSeconds: number
   equipSeconds: number
+  /** Fire rate while zoomed; null when it does not change / no zoom. */
   adsFireRateRps: number | null
+  /** Standing hipfire first-shot cone (degrees). */
+  firstShotAccuracyDeg: number
+  /** Standing first-shot cone while zoomed; null when the weapon has no zoom. */
+  adsFirstShotAccuracyDeg: number | null
+  /** Movement speed multiplier while equipped (hipfire). */
+  runSpeedMultiplierEquipped: number | null
+  /** Movement speed multiplier while zoomed; null when the weapon has no zoom. */
+  adsRunSpeedMultiplier: number | null
+  /** Wall penetration class, normalised to the game's "Low" / "Medium" / "High". */
+  wallPenetration: string | null
   damageRanges: ReadonlyArray<{ rangeStartMeters: number; rangeEndMeters: number; head: number; body: number; leg: number }>
   level1Zoom: number | null
 }
@@ -62,7 +73,16 @@ function fmt(n: number | null): string {
 }
 
 function sameNumber(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+  // Relative tolerance with a small absolute floor: the datamine carries
+  // float32 noise (e.g. 0.11000001 for 0.11) that must not read as a change,
+  // while any real balance change is far larger.
+  return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
+}
+
+/** Normalise the datamine's enum string ("EWallPenetrationDisplayType::Medium") to "Medium". */
+function normaliseWallPenetration(s: string): string {
+  const i = s.lastIndexOf('::')
+  return i === -1 ? s : s.slice(i + 2)
 }
 
 /** Diff the stored weapon specs against the live datamine values. */
@@ -78,6 +98,29 @@ export function diffLive(current: readonly WeaponSpec[], live: Map<string, LiveW
     if (w.magazine !== l.magazine) diffs.push({ weapon: w.name, field: 'magazine', current: String(w.magazine), live: String(l.magazine) })
     if (!sameNumber(w.reloadSeconds, l.reloadSeconds)) diffs.push({ weapon: w.name, field: 'reloadSeconds', current: String(w.reloadSeconds), live: String(l.reloadSeconds) })
     if (!sameNumber(w.equipSeconds, l.equipSeconds)) diffs.push({ weapon: w.name, field: 'equipSeconds', current: String(w.equipSeconds), live: String(l.equipSeconds) })
+    if (!sameNumber(w.firstShotAccuracyDeg, l.firstShotAccuracyDeg)) {
+      diffs.push({ weapon: w.name, field: 'firstShotAccuracyDeg', current: String(w.firstShotAccuracyDeg), live: fmt(l.firstShotAccuracyDeg) })
+    }
+    if (w.zoom.type !== 'none') {
+      // The datamine reports -1 for "no value" (sniper ADS is perfectly
+      // accurate standing), already mapped to our 0 by fetchLiveStats.
+      if (l.adsFirstShotAccuracyDeg === null || w.adsFirstShotAccuracyDeg === null || !sameNumber(w.adsFirstShotAccuracyDeg, l.adsFirstShotAccuracyDeg)) {
+        diffs.push({ weapon: w.name, field: 'adsFirstShotAccuracyDeg', current: fmt(w.adsFirstShotAccuracyDeg), live: fmt(l.adsFirstShotAccuracyDeg) })
+      }
+    }
+    if (w.runSpeedMultiplierEquipped !== null || l.runSpeedMultiplierEquipped !== null) {
+      if (w.runSpeedMultiplierEquipped === null || l.runSpeedMultiplierEquipped === null || !sameNumber(w.runSpeedMultiplierEquipped, l.runSpeedMultiplierEquipped)) {
+        diffs.push({ weapon: w.name, field: 'runSpeedMultiplierEquipped', current: fmt(w.runSpeedMultiplierEquipped), live: fmt(l.runSpeedMultiplierEquipped) })
+      }
+    }
+    if (w.adsRunSpeedMultiplier !== null || l.adsRunSpeedMultiplier !== null) {
+      if (w.adsRunSpeedMultiplier === null || l.adsRunSpeedMultiplier === null || !sameNumber(w.adsRunSpeedMultiplier, l.adsRunSpeedMultiplier)) {
+        diffs.push({ weapon: w.name, field: 'adsRunSpeedMultiplier', current: fmt(w.adsRunSpeedMultiplier), live: fmt(l.adsRunSpeedMultiplier) })
+      }
+    }
+    if (l.wallPenetration !== null && w.wallPenetration !== l.wallPenetration) {
+      diffs.push({ weapon: w.name, field: 'wallPenetration', current: w.wallPenetration, live: l.wallPenetration })
+    }
     if ((w.adsFireRateRps === null) !== (l.adsFireRateRps === null) || (w.adsFireRateRps !== null && l.adsFireRateRps !== null && !sameNumber(w.adsFireRateRps, l.adsFireRateRps))) {
       diffs.push({ weapon: w.name, field: 'adsFireRateRps', current: fmt(w.adsFireRateRps), live: fmt(l.adsFireRateRps) })
     }
@@ -116,9 +159,12 @@ interface ValorantApiWeapon {
     magazineSize: number
     reloadTimeSeconds: number
     equipTimeSeconds: number
-    adsStats: { fireRate: number; zoomMultiplier: number } | null
+    firstBulletAccuracy: number
+    runSpeedMultiplier: number
+    wallPenetration?: string
+    adsStats: { fireRate: number; zoomMultiplier: number; runSpeedMultiplier: number; firstBulletAccuracy: number } | null
+    damageRanges: ReadonlyArray<{ rangeStartMeters: number; rangeEndMeters: number; headDamage: number; bodyDamage: number; legDamage: number }>
   } | null
-  damageRanges: ReadonlyArray<{ rangeStartMeters: number; rangeEndMeters: number; headDamage: number; bodyDamage: number; legDamage: number }>
 }
 
 /** Fetch the live weapon stats from valorant-api.com and map them to our stat shape. */
@@ -138,7 +184,16 @@ export async function fetchLiveStats(fetchImpl: typeof fetch): Promise<Map<strin
       reloadSeconds: s.reloadTimeSeconds,
       equipSeconds: s.equipTimeSeconds,
       adsFireRateRps: s.adsStats === null ? null : s.adsStats.fireRate,
-      damageRanges: (w.damageRanges ?? []).map((r) => ({
+      firstShotAccuracyDeg: s.firstBulletAccuracy,
+      // -1 is the datamine's "no value": sniper ADS is perfectly accurate
+      // standing still, which our model carries as 0.
+      adsFirstShotAccuracyDeg: s.adsStats === null ? null : s.adsStats.firstBulletAccuracy < 0 ? 0 : s.adsStats.firstBulletAccuracy,
+      runSpeedMultiplierEquipped: s.runSpeedMultiplier,
+      adsRunSpeedMultiplier: s.adsStats === null ? null : s.adsStats.runSpeedMultiplier,
+      wallPenetration: s.wallPenetration === undefined ? null : normaliseWallPenetration(s.wallPenetration),
+      // valorant-api nests the damage bands under weaponStats (there is no
+      // top-level damageRanges on a weapon entry).
+      damageRanges: (s.damageRanges ?? []).map((r) => ({
         rangeStartMeters: r.rangeStartMeters,
         rangeEndMeters: r.rangeEndMeters,
         head: r.headDamage,
