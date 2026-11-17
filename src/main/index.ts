@@ -2,10 +2,27 @@ import { app, BrowserWindow, ipcMain, session } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openStore, type StoreHandle } from './store'
+import { verifyWeaponData, type VerificationResult } from './weaponData'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
 let storeHandle: StoreHandle | null = null
+
+/**
+ * Weapon-data verification (A.2 item 7): when the stored weapon data is
+ * older than 30 days, the live datamine is fetched ONCE per app run and the
+ * diff result is cached for the renderer's data-age indicator. The pipeline
+ * never throws — a failed fetch is reported on the result — so the
+ * non-blocking contract is honoured: the app always runs on the stored data.
+ */
+let weaponDataCheck: Promise<VerificationResult> | null = null
+
+function getWeaponDataCheck(): Promise<VerificationResult> {
+  if (weaponDataCheck === null) {
+    weaponDataCheck = verifyWeaponData(Date.now(), fetch)
+  }
+  return weaponDataCheck
+}
 
 /**
  * webContents ids of windows this app created. E8: pointer lock is granted
@@ -67,6 +84,10 @@ app.whenReady().then(() => {
     if (storeHandle === null) throw new Error('store not ready')
     return { storageMode: storeHandle.store.storageMode, fallbackReason: storeHandle.fallbackReason }
   })
+  ipcMain.handle('weapons:dataStatus', () => getWeaponDataCheck())
+  // Warm the verification up at startup so the indicator is ready when the
+  // renderer first asks (fire-and-forget: the pipeline never rejects).
+  void getWeaponDataCheck().catch(() => undefined)
 
   createWindow()
 

@@ -1,0 +1,278 @@
+{
+  "_comment": "Weapon behaviour model (PART B 5.3, B1.3, E2, E4). Values come from data/verified/07-weapons.json (valorant-api.com cross-checked against wikis, patch 13.10, verifiedAt 2026-11-17; Warden fetched live during Milestone 6). Damage is applied with Riot's verified armour rule: 66% of each hit goes to the shield (capped by what the shield has left), the rest to health; when the shield is spent the whole hit lands on health (Riot dev statement + wiki Armor and Shield; see docs/VERIFICATION_REPORT.md). Recoil patterns are NOT published: every weapon ships a deterministic APPROXIMATE pattern and 'sprayScoringEnabled' is false until a pattern is verified (B5.3). The timing defaults in 'approximateDefaults' (recoil reset, spread recovery, scope-in) are app starting defaults per A.2 item 15 - change only with a logged decision. Fire rates are rounds per second. Damage values are kept at API exactness and floored to integers at application time (the game/wiki round down).",
+  "provenance": {
+    "baseData": "data/verified/07-weapons.json",
+    "source": "https://valorant-api.com/v1/weapons (2026-11-17)",
+    "crossCheck": "fandom/wiki weapon pages + Phase 0 items 5-6 (2026-11-17)",
+    "patch": "13.10",
+    "verifiedAt": "2026-11-17"
+  },
+  "approximateDefaults": {
+    "recoilResetMs": 400,
+    "spreadRecoveryDegPerSec": 4,
+    "scopeInTimeSeconds": 0.5,
+    "landingSpreadPenaltyDeg": 7,
+    "landingSpreadWindowSeconds": 0.225,
+    "bloomToMaxShots": 5,
+    "recoilClimbMaxDeg": 1.5,
+    "recoilClimbShots": 6,
+    "recoilDriftMaxDeg": 1.0,
+    "baseHealthHp": 100,
+    "shieldAbsorption": 0.66,
+    "_note": "recoilResetMs, spreadRecoveryDegPerSec, scopeInTimeSeconds, bloomToMaxShots and the recoil shape parameters (climb/drift) are UNVERIFIED starting defaults (no published values; the verified qualitative facts are: spread grows from the first-shot cone toward a per-gun max during continuous fire and recovers after a pause; recoil is a vertical pull with horizontal drift). landingSpreadPenaltyDeg/Window are the patch 1.09 values recorded in data/verified/07-weapons.json accuracyModelNotes. baseHealthHp 100 and shieldAbsorption 0.66 are verified (Riot dev statement, wiki, multiple calculators)."
+  },
+  "weapons": [
+    {
+      "name": "Phantom",
+      "fireMode": "automatic",
+      "fireRateRps": 11,
+      "adsFireRateRps": 9.9,
+      "magazine": 30,
+      "reloadSeconds": 2.5,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 1.0,
+      "firstShotAccuracyDeg": 0.2,
+      "adsFirstShotAccuracyDeg": 0.11,
+      "maxSpreadDeg": 0.9,
+      "movementInaccuracyDeg": { "crouchedMove": 0.8, "walking": 3, "running": 6, "airborne": 10 },
+      "crouchSpreadMultiplier": 0.85,
+      "zoom": { "type": "ads", "levels": [1.25], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 20, "head": 156, "body": 39, "leg": 33.15 },
+        { "rangeStartMeters": 20, "rangeEndMeters": 50, "head": 140, "body": 35, "leg": 29.75 }
+      ],
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.8,
+      "adsRunSpeedMultiplier": 0.76,
+      "cost": 2900,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Phantom (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "zoom transition duration", "exact spread-recovery timing per shot"]
+    },
+    {
+      "name": "Vandal",
+      "fireMode": "automatic",
+      "fireRateRps": 9.75,
+      "adsFireRateRps": 8.775,
+      "magazine": 25,
+      "reloadSeconds": 2.5,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 1.0,
+      "firstShotAccuracyDeg": 0.25,
+      "adsFirstShotAccuracyDeg": 0.157,
+      "maxSpreadDeg": 1.0,
+      "movementInaccuracyDeg": { "crouchedMove": 0.8, "walking": 3, "running": 6, "airborne": 10 },
+      "crouchSpreadMultiplier": 0.84,
+      "zoom": { "type": "ads", "levels": [1.25], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 160, "body": 40, "leg": 34 }
+      ],
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.8,
+      "adsRunSpeedMultiplier": 0.76,
+      "cost": 2900,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Vandal (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "zoom transition duration", "exact spread-recovery timing per shot"]
+    },
+    {
+      "name": "Warden",
+      "fireMode": "automatic",
+      "fireRateRps": 6.5,
+      "adsFireRateRps": 6.5,
+      "magazine": 18,
+      "reloadSeconds": 2.5,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 1.0,
+      "firstShotAccuracyDeg": 0.15,
+      "adsFirstShotAccuracyDeg": 0.04,
+      "maxSpreadDeg": null,
+      "movementInaccuracyDeg": null,
+      "crouchSpreadMultiplier": null,
+      "zoom": { "type": "ads", "levels": [2.0], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 200, "body": 50, "leg": 42 }
+      ],
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": null,
+      "adsRunSpeedMultiplier": 0.76,
+      "cost": 2900,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17, fetched during Milestone 6)",
+        "crossCheck": "Phase 0 item 6 (06-zoom-levels.json) + community damage-calculator cross-check (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["fire mode (API null; assumed automatic)", "recoil/spray pattern", "max spread / movement inaccuracy penalties (not exposed)", "run speed multiplier while equipped (not exposed)", "zoom transition duration"]
+    },
+    {
+      "name": "Spectre",
+      "fireMode": "automatic",
+      "fireRateRps": 13.333,
+      "adsFireRateRps": 11.9997,
+      "magazine": 30,
+      "reloadSeconds": 2.25,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 0.75,
+      "firstShotAccuracyDeg": 0.4,
+      "adsFirstShotAccuracyDeg": 0.25,
+      "maxSpreadDeg": 1.4,
+      "movementInaccuracyDeg": { "crouchedMove": 0.15, "walking": 1, "running": 2.5, "airborne": 10 },
+      "crouchSpreadMultiplier": null,
+      "zoom": { "type": "ads", "levels": [1.15], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 15, "head": 78, "body": 26, "leg": 22.1 },
+        { "rangeStartMeters": 15, "rangeEndMeters": 30, "head": 66, "body": 22, "leg": 18.7 },
+        { "rangeStartMeters": 30, "rangeEndMeters": 50, "head": 60, "body": 20, "leg": 17 }
+      ],
+      "wallPenetration": "Low",
+      "runSpeedMultiplierEquipped": 0.85,
+      "adsRunSpeedMultiplier": 0.76,
+      "cost": 1600,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Spectre (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "zoom transition duration", "exact spread-recovery timing per shot", "crouch spread multiplier (not published for Spectre)"]
+    },
+    {
+      "name": "Ghost",
+      "fireMode": "semi",
+      "fireRateRps": 6.75,
+      "adsFireRateRps": null,
+      "magazine": 13,
+      "reloadSeconds": 1.5,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 0.75,
+      "firstShotAccuracyDeg": 0.3,
+      "adsFirstShotAccuracyDeg": null,
+      "maxSpreadDeg": null,
+      "movementInaccuracyDeg": null,
+      "crouchSpreadMultiplier": 0.75,
+      "zoom": { "type": "none", "levels": [], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil/spray pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 30, "head": 105, "body": 30, "leg": 25.5 },
+        { "rangeStartMeters": 30, "rangeEndMeters": 50, "head": 87.5, "body": 25, "leg": 21.25 }
+      ],
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.85,
+      "adsRunSpeedMultiplier": null,
+      "cost": 500,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Ghost (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["recoil/spray pattern", "movement inaccuracy penalty values (fandom publishes no per-sidearm movement table)", "exact spread-recovery timing per shot", "max spread (not published)"]
+    },
+    {
+      "name": "Operator",
+      "fireMode": "semi",
+      "fireRateRps": 0.6,
+      "adsFireRateRps": 0.6,
+      "magazine": 5,
+      "reloadSeconds": 3.7,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 1.5,
+      "firstShotAccuracyDeg": 5,
+      "adsFirstShotAccuracyDeg": 0,
+      "maxSpreadDeg": 5,
+      "movementInaccuracyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 15 },
+      "crouchSpreadMultiplier": 0.9,
+      "zoom": { "type": "scoped", "levels": [2.5, 5], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil pattern not published (mostly irrelevant: single shot)" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 255, "body": 150, "leg": 120 }
+      ],
+      "wallPenetration": "High",
+      "runSpeedMultiplierEquipped": 0.76,
+      "adsRunSpeedMultiplier": 0.72,
+      "cost": 4700,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Operator (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["scope transition duration (approximate default used)", "recoil pattern (mostly irrelevant: single shot)", "exact spread-recovery timing"]
+    },
+    {
+      "name": "Marshal",
+      "fireMode": "semi",
+      "fireRateRps": 1.5,
+      "adsFireRateRps": 1.2,
+      "magazine": 5,
+      "reloadSeconds": 2.5,
+      "reloadPerBulletSeconds": 0.5,
+      "equipSeconds": 1.25,
+      "firstShotAccuracyDeg": 1,
+      "adsFirstShotAccuracyDeg": 0,
+      "maxSpreadDeg": 1,
+      "movementInaccuracyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 20 },
+      "crouchSpreadMultiplier": 0.9,
+      "zoom": { "type": "scoped", "levels": [3.5], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 202, "body": 101, "leg": 85.850006 }
+      ],
+      "wallPenetration": "Medium",
+      "runSpeedMultiplierEquipped": 0.8,
+      "adsRunSpeedMultiplier": 0.9,
+      "cost": 950,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Marshal (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["scope transition duration (approximate default used)", "recoil pattern", "exact spread-recovery timing", "per-bullet reload semantics (interruptible reload not modelled)"]
+    },
+    {
+      "name": "Outlaw",
+      "fireMode": "semi",
+      "fireRateRps": 2.75,
+      "adsFireRateRps": 2.75,
+      "magazine": 2,
+      "reloadSeconds": 3.8,
+      "reloadPerBulletSeconds": null,
+      "equipSeconds": 1.25,
+      "firstShotAccuracyDeg": 3.5,
+      "adsFirstShotAccuracyDeg": 0,
+      "maxSpreadDeg": 3.5,
+      "movementInaccuracyDeg": { "crouchedMove": 7.5, "walking": 10, "running": 15, "airborne": 20 },
+      "crouchSpreadMultiplier": 0.9,
+      "zoom": { "type": "scoped", "levels": [3.5], "scopeInTimeSeconds": null },
+      "recoil": { "pattern": "approximate", "sprayScoringEnabled": false, "reason": "recoil pattern not published" },
+      "damageRanges": [
+        { "rangeStartMeters": 0, "rangeEndMeters": 50, "head": 238, "body": 140, "leg": 119 }
+      ],
+      "wallPenetration": "High",
+      "runSpeedMultiplierEquipped": 0.8,
+      "adsRunSpeedMultiplier": 0.8,
+      "cost": 2400,
+      "sources": {
+        "core": "https://valorant-api.com/v1/weapons (2026-11-17)",
+        "crossCheck": "https://valorant.fandom.com/wiki/Outlaw (2026-11-17)"
+      },
+      "patch": "13.10",
+      "verifiedAt": "2026-11-17",
+      "unverified": ["scope transition duration (approximate default used)", "recoil pattern", "exact spread-recovery timing", "per-barrel reload semantics (interruptible reload not modelled)"]
+    }
+  ]
+}

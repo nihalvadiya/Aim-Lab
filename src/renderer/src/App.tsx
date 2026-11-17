@@ -32,6 +32,7 @@ export default function App(): React.ReactElement {
   const [mounted, setMounted] = useState(false)
   const [inputMode, setInputMode] = useState<InputMode>('unknown')
   const [storageNote, setStorageNote] = useState<string | null>(null)
+  const [weaponNote, setWeaponNote] = useState<string | null>(null)
   const [crosshair, setCrosshair] = useState<CrosshairConfig>(DEFAULT_CROSSHAIR)
   const [distance, setDistance] = useState<DistancePreset>('mid')
   const [profile, setProfile] = useState<MovementProfileId>('stationary')
@@ -41,6 +42,26 @@ export default function App(): React.ReactElement {
       void window.aimlab.getStorageMode().then((m) => {
         setStorageNote(m.fallbackReason ?? `Storage: ${m.storageMode}`)
       })
+      // Phase 0 item 7: the main process re-checks the weapon data at startup
+      // (non-blocking) and this is the visible "data age" indicator.
+      void window.aimlab
+        .getWeaponDataStatus()
+        .then((r) => {
+          const days = `${r.status.ageDays} day${r.status.ageDays === 1 ? '' : 's'} old`
+          const base = `Weapon data: patch ${r.status.patch}, verified ${r.status.verifiedAt} (${days})`
+          if (r.error !== null) {
+            setWeaponNote(`${base} — automatic live re-check failed (${r.error}); stored data is in use`)
+          } else if (r.needsReview) {
+            setWeaponNote(`${base} — live source differs in ${r.diffs.length} value(s); manual review recommended`)
+          } else if (r.fetched) {
+            setWeaponNote(`${base} — re-verified against the live weapon data, no differences`)
+          } else {
+            setWeaponNote(base)
+          }
+        })
+        .catch(() => {
+          setWeaponNote('Weapon data: status unavailable')
+        })
     }
     return () => {
       viewportRef.current?.dispose()
@@ -161,6 +182,7 @@ export default function App(): React.ReactElement {
     <main className="app">
       <h1>AimLab-V</h1>
       <p className="status">Sensitivity finder and aim diagnostic. {storageNote ?? ''}</p>
+      {weaponNote !== null && <p className="status">{weaponNote}</p>}
       <div className="home-actions">
         <button type="button" onClick={() => setView('stage0')}>
           Stage 0 — Hardware and calibration
