@@ -140,16 +140,49 @@ describe('classifyShot', () => {
     expect(r.hit).toBe(false)
   })
 
-  it('honours the configured scale factor', () => {
-    // At scaleFactor 1 the head is r = 0.1; the same angular offset that
-    // misses at scale 1 would hit a doubled head. We assert against the
-    // shipped config only (the scale tool changes it at runtime).
-    const r = createShotResult()
-    const slant = Math.sqrt(DIST * DIST + HEAD_Y * HEAD_Y)
-    const tangentDeg = (Math.asin(HEAD_R / slant) * 180) / Math.PI
-    const pitch = pitchForHeight(HEAD_Y)
-    classifyShot(shotAt(tangentDeg * 1.01, pitch), 0, DIST, r)
-    expect(r.hit).toBe(false)
+  it('applies the scale factor as a uniform scale about the bot origin (B1.5)', () => {
+    // HITBOX_CONFIG is the validated singleton; mutate its scaleFactor and
+    // restore it afterwards so other tests see the shipped value.
+    const cfg = HITBOX_CONFIG as unknown as { scaleFactor: number }
+    const prev = cfg.scaleFactor
+    cfg.scaleFactor = 2 // head: r 0.10 → 0.20, centre y 1.55 → 3.10
+    try {
+      const r = createShotResult()
+      // A ray pitched at the SCALED head centre hits the head. Under the
+      // old radial-only semantics the centre stayed at 1.55 and this ray
+      // (aimed at 3.10 m height) missed everything.
+      classifyShot(shotAt(0, pitchForHeight(HEAD_Y * 2)), 0, DIST, r)
+      expect(r.part).toBe('head')
+      expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
+      // The scaled tangent boundary doubles: aiming just outside the
+      // doubled head misses, just inside hits. Exact tangent: with the
+      // head centre at slant distance L = √(D²+h²) and the ray pitched at
+      // the centre, the point-to-ray distance is r when
+      // cosΔ = (L·√(L²−r²) − h²) / D².
+      const h2 = HEAD_Y * 2
+      const slant2 = Math.sqrt(DIST * DIST + h2 * h2) // L
+      const cosDelta =
+        (slant2 * Math.sqrt(slant2 * slant2 - (2 * HEAD_R) * (2 * HEAD_R)) - h2 * h2) /
+        (DIST * DIST)
+      const tangentDeg = (Math.acos(cosDelta) * 180) / Math.PI
+      const pitch = pitchForHeight(HEAD_Y * 2)
+      classifyShot(shotAt(tangentDeg * (1 - 1e-4), pitch), 0, DIST, r)
+      expect(r.hit).toBe(true)
+      classifyShot(shotAt(tangentDeg * (1 + 1e-4), pitch), 0, DIST, r)
+      expect(r.hit).toBe(false)
+      // The head-radius unit conversion uses the scaled radius and the
+      // scaled slant distance: a 1° yaw offset at the scaled head centre
+      // is tan(1°)·L metres, divided by the doubled radius.
+      classifyShot(shotAt(1, pitch), 0, DIST, r)
+      const radii2 = r.errorHeadRadiiX
+      const offM = Math.tan((1 * Math.PI) / 180) * slant2
+      expect(radii2).toBeCloseTo(offM / (2 * HEAD_R), 9)
+      cfg.scaleFactor = prev
+      classifyShot(shotAt(1, pitchForHeight(HEAD_Y)), 0, DIST, r)
+      expect(r.errorHeadRadiiX).toBeGreaterThan(radii2) // smaller head = more radii
+    } finally {
+      cfg.scaleFactor = prev
+    }
   })
 
   it('writes into the preallocated result (no fresh object required)', () => {

@@ -29,6 +29,12 @@ export default function CrosshairEditor({
   const previewRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<CrosshairView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Draft text for the custom-hex input. Invalid intermediate hex strings
+  // (every proper prefix of a valid hex is invalid) are rejected by the
+  // parent and never reach `config`, so the input must be controlled by
+  // this draft — otherwise it would snap back on every keystroke and
+  // typed hex entry would be impossible.
+  const [hexDraft, setHexDraft] = useState('')
 
   useEffect(() => {
     const el = previewRef.current
@@ -49,6 +55,9 @@ export default function CrosshairEditor({
       setError(err instanceof Error ? err.message : String(err))
     }
     viewRef.current?.update(config)
+    // Sync the draft from accepted config changes; keep the user's text
+    // while a rejected (invalid) edit is in progress.
+    setHexDraft(config.colorPreset === 'custom' ? config.colorHex : '')
   }, [config])
 
   function patch(partial: Partial<CrosshairConfig>): void {
@@ -112,9 +121,12 @@ export default function CrosshairEditor({
             custom{' '}
             <input
               type="text"
-              value={config.colorPreset === 'custom' ? config.colorHex : ''}
+              value={hexDraft}
               placeholder="#RRGGBB"
-              onChange={(e) => patch({ colorPreset: 'custom', colorHex: e.target.value })}
+              onChange={(e) => {
+                setHexDraft(e.target.value)
+                patch({ colorPreset: 'custom', colorHex: e.target.value })
+              }}
             />
           </label>
         </fieldset>

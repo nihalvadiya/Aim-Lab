@@ -4,7 +4,10 @@
  * The bot's hit volumes come from the root `hitboxes.json` — every dimension
  * is an app starting default flagged `unverified` (Valorant's exact hit
  * geometry is not published; Phase 0 item 9). The Angular Size Reference
- * tool (B1.5) adjusts a single `scaleFactor` across all parts.
+ * tool (B1.5) adjusts a single `scaleFactor` — a uniform scale of the whole
+ * bot about its origin (the feet): every linear dimension and every height
+ * is multiplied by it, matching `bot.scale` in the viewport and the shot
+ * classifier exactly.
  *
  * Angular size (E12): a disc of radius r at distance d subtends
  * θ = 2·atan(r/d). The E12 reference values (r = 0.10 m: 1.146° at 10 m,

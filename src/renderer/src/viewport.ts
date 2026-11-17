@@ -130,6 +130,11 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   scene.add(room)
 
   // --- bot (B5.2): meshes match the analytic hitboxes in hitboxes.json ---
+  // Children are built at the unscaled config dimensions and the whole
+  // group is uniformly scaled by `scaleFactor` about the bot origin (its
+  // feet) — exactly the transform the shot classifier applies (src/sim/
+  // target.ts), so the visible volume and the analytic volume agree at
+  // any scale factor (B15 correctness).
   const bot = new THREE.Group()
   const botBodyMat = new THREE.MeshBasicMaterial({ color: 0xd64545 }) // approximate enemy red (B10.3 replaces it)
   const headCfg = HITBOX_CONFIG.bot.head
@@ -148,6 +153,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   )
   legsMesh.position.y = (legsCfg.yMinM + legsCfg.yMaxM) / 2
   bot.add(legsMesh, ubMesh, headMesh)
+  bot.scale.setScalar(HITBOX_CONFIG.scaleFactor)
   scene.add(bot)
 
 
@@ -229,10 +235,16 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     loop.handleEvent(rawSample)
     eventToFrame.noteInputEvent(ev.timeStamp)
     // Sensor guard (B5.4): feed the per-event path length (same counting
-    // rule as the CPI audit) for every physical sample in order.
-    guard.addSample(ev.timeStamp, Math.hypot(ev.movementX, ev.movementY))
-    for (const c of coalesced) {
-      guard.addSample(c.timeStamp, Math.hypot(c.movementX, c.movementY))
+    // rule as the CPI audit), mirroring the input loop's contract — every
+    // physical sample in order. When a coalesced batch is present the
+    // parent is its last member: feeding it first (or at all) would
+    // double-count it, and its earlier siblings would be dropped as stale.
+    if (coalesced.length > 0) {
+      for (const c of coalesced) {
+        guard.addSample(c.timeStamp, Math.hypot(c.movementX, c.movementY))
+      }
+    } else {
+      guard.addSample(ev.timeStamp, Math.hypot(ev.movementX, ev.movementY))
     }
   }
 

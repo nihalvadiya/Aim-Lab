@@ -67,8 +67,13 @@ export function createShotResult(): ShotResult {
 export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, out: ShotResult): ShotResult {
   const cfg = HITBOX_CONFIG
   const s = cfg.scaleFactor
+  // The tool's scale factor (B1.5) is a uniform scale of the whole bot
+  // about its origin (the feet): every linear dimension AND every height
+  // is multiplied by s. The viewport applies the identical transform to
+  // the bot meshes (bot.scale.setScalar(s)), so the rendered volume and
+  // this analytic volume agree exactly at any scale (B15 correctness).
   const headR = cfg.bot.head.radiusM * s
-  const headCY = cfg.bot.head.centerYM
+  const headCY = cfg.bot.head.centerYM * s
   const ub = cfg.bot.upperBody
   const legs = cfg.bot.legs
 
@@ -100,11 +105,11 @@ export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, 
   }
 
   // Upper-body box (priority 2).
-  const ubCY = (ub.yMinM + ub.yMaxM) / 2
+  const ubCY = ((ub.yMinM + ub.yMaxM) / 2) * s
   const tUb = rayAabb(
     shot.dirX, shot.dirY, shot.dirZ,
     botXM, ubCY, tz,
-    (ub.widthM * s) / 2, (ub.yMaxM - ub.yMinM) / 2, (ub.depthM * s) / 2
+    (ub.widthM * s) / 2, ((ub.yMaxM - ub.yMinM) * s) / 2, (ub.depthM * s) / 2
   )
   if (tUb !== null) {
     out.hit = true
@@ -115,11 +120,11 @@ export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, 
   }
 
   // Legs box (priority 3).
-  const legCY = (legs.yMinM + legs.yMaxM) / 2
+  const legCY = ((legs.yMinM + legs.yMaxM) / 2) * s
   const tLeg = rayAabb(
     shot.dirX, shot.dirY, shot.dirZ,
     botXM, legCY, tz,
-    (legs.widthM * s) / 2, (legs.yMaxM - legs.yMinM) / 2, (legs.depthM * s) / 2
+    (legs.widthM * s) / 2, ((legs.yMaxM - legs.yMinM) * s) / 2, (legs.depthM * s) / 2
   )
   if (tLeg !== null) {
     out.hit = true
