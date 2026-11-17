@@ -4,6 +4,13 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
+/**
+ * webContents ids of windows this app created. E8: pointer lock is granted
+ * for the app's own window only — the handler must not grant it to other
+ * webContents sharing the default session.
+ */
+const ownWindowContents = new Set<number>()
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -16,9 +23,15 @@ function createWindow(): BrowserWindow {
     }
   })
 
+  const contentsId = win.webContents.id
+  ownWindowContents.add(contentsId)
+  win.on('closed', () => {
+    ownWindowContents.delete(contentsId)
+  })
+
   // Grant pointer lock for this app's own window only (E8).
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === 'pointerLock')
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+    callback(permission === 'pointerLock' && ownWindowContents.has(wc.id))
   })
 
   win.on('ready-to-show', () => win.show())

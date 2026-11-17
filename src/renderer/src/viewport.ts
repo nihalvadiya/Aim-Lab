@@ -123,6 +123,9 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   let lastHudT = 0
   let locked = false
   let rafId = 0
+  // E9: FOV behaviour at non-16:9 aspects is unverified; the flag must be
+  // visible while the viewport runs at such an aspect.
+  let aspectIsVerified169 = true
 
   function showRawInputWarning(afterAck: () => void): void {
     panel.textContent = ''
@@ -247,6 +250,9 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       if (inputMode === 'adjusted') {
         lines.push('WARN OS-adjusted input: results excluded from recommendations')
       }
+      if (!aspectIsVerified169) {
+        lines.push('WARN FOV behaviour unverified at this aspect ratio (E9)')
+      }
       hud.textContent = lines.join('\n')
     }
     rafId = requestAnimationFrame(frame)
@@ -269,6 +275,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     camera.fov = vFovFromHFov(H_FOV_DEG, w / h)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    aspectIsVerified169 = Math.abs(w / h - 16 / 9) < 0.01
   }
   resize()
   const resizeObserver = new ResizeObserver(resize)
