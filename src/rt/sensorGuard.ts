@@ -97,6 +97,15 @@ export class SensorGuard {
   }
 
   /**
+   * Start a trial window: clears the trial peak so movement between trials
+   * (repositioning, the mouse moving to the play area) is not attributed to
+   * the next trial. The session window keeps accumulating.
+   */
+  beginTrial(): void {
+    this.trialPeak = 0
+  }
+
+  /**
    * End the current trial: returns its verdict and starts a fresh trial
    * window. Trials with `exceedsGuard` must be excluded from the solver
    * and counted (B5.4).

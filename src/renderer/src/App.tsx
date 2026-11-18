@@ -5,9 +5,25 @@ import type { DistancePreset } from '../../../core/hitboxes'
 import type { MovementProfileId } from '../../../src/sim/movement'
 import Stage0Flow from './screens/stage0/Stage0Flow'
 import CrosshairEditor from './screens/CrosshairEditor'
+import StageFlow from './screens/StageFlow'
+import TrackingFlow from './screens/TrackingFlow'
+import SwitchingFlow from './screens/SwitchingFlow'
+import PeekFlow from './screens/PeekFlow'
+import SprayFlow from './screens/SprayFlow'
 import { mountTrainingViewport, type ViewportHandle } from './viewport'
 
-type View = 'home' | 'stage0' | 'viewport' | 'crosshair'
+type View =
+  | 'home'
+  | 'stage0'
+  | 'stages'
+  | 'tracking'
+  | 'stage4'
+  | 'switching'
+  | 'stage6'
+  | 'stage7'
+  | 'stage8'
+  | 'viewport'
+  | 'crosshair'
 
 const MOVEMENT_PROFILES: readonly MovementProfileId[] = [
   'stationary',
@@ -105,6 +121,54 @@ export default function App(): React.ReactElement {
     )
   }
 
+  if (view === 'stages') {
+    return (
+      <main className="app">
+        <StageFlow onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
+  if (view === 'tracking') {
+    return (
+      <main className="app">
+        <TrackingFlow stage="stage3" onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
+  if (view === 'stage4') {
+    return (
+      <main className="app">
+        <TrackingFlow stage="stage4" onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
+  if (view === 'switching') {
+    return (
+      <main className="app">
+        <SwitchingFlow onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
+  if (view === 'stage6' || view === 'stage7') {
+    return (
+      <main className="app">
+        <PeekFlow stage={view} onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
+  if (view === 'stage8') {
+    return (
+      <main className="app">
+        <SprayFlow onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
   if (view === 'crosshair') {
     return (
       <main className="app">
@@ -186,6 +250,27 @@ export default function App(): React.ReactElement {
       <div className="home-actions">
         <button type="button" onClick={() => setView('stage0')}>
           Stage 0 — Hardware and calibration
+        </button>
+        <button type="button" onClick={() => setView('stages')}>
+          Stages 1–2 — flick measurement
+        </button>
+        <button type="button" onClick={() => setView('tracking')}>
+          Stage 3 — linear tracking
+        </button>
+        <button type="button" onClick={() => setView('stage4')}>
+          Stage 4 — strafe-stop tracking
+        </button>
+        <button type="button" onClick={() => setView('switching')}>
+          Stage 5 — target switching
+        </button>
+        <button type="button" onClick={() => setView('stage6')}>
+          Stage 6 — peek flick
+        </button>
+        <button type="button" onClick={() => setView('stage7')}>
+          Stage 7 — scoped flick (calibration required)
+        </button>
+        <button type="button" onClick={() => setView('stage8')}>
+          Stage 8 — spray transfer (gated: no verified pattern)
         </button>
         <button type="button" onClick={() => setView('viewport')}>
           Training viewport

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openStore, type StoreHandle } from './store'
+import { openStore, type SolverRunRecord, type StageRunRecord, type StoreHandle } from './store'
 import { verifyWeaponData, type VerificationResult } from './weaponData'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -83,6 +83,36 @@ app.whenReady().then(() => {
   ipcMain.handle('storage:mode', () => {
     if (storeHandle === null) throw new Error('store not ready')
     return { storageMode: storeHandle.store.storageMode, fallbackReason: storeHandle.fallbackReason }
+  })
+
+  // Resumable stage runs and solver decisions (M7 persistence). The renderer
+  // owns the snapshot/payload schema; the main process validates the
+  // surrounding record and never inspects the opaque parts.
+  ipcMain.handle('runs:save', (_event, record: StageRunRecord) => {
+    if (storeHandle === null) throw new Error('store not ready')
+    storeHandle.store.saveStageRun(record)
+    return true
+  })
+  ipcMain.handle('runs:list', () => {
+    if (storeHandle === null) throw new Error('store not ready')
+    return storeHandle.store.listStageRuns()
+  })
+  ipcMain.handle('runs:load', (_event, id: string) => {
+    if (storeHandle === null) throw new Error('store not ready')
+    return storeHandle.store.loadStageRun(id)
+  })
+  ipcMain.handle('solver:save', (_event, record: SolverRunRecord) => {
+    if (storeHandle === null) throw new Error('store not ready')
+    storeHandle.store.saveSolverRun(record)
+    return true
+  })
+  ipcMain.handle('solver:list', () => {
+    if (storeHandle === null) throw new Error('store not ready')
+    return storeHandle.store.listSolverRuns()
+  })
+  ipcMain.handle('solver:load', (_event, id: string) => {
+    if (storeHandle === null) throw new Error('store not ready')
+    return storeHandle.store.loadSolverRun(id)
   })
   ipcMain.handle('weapons:dataStatus', () => getWeaponDataCheck())
   // Warm the verification up at startup so the indicator is ready when the

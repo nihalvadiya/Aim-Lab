@@ -1,0 +1,85 @@
+{
+  "_comment": "Stage 1-2 structure and analysis constants (PART B 6, 7, 8 + E6, E7, E11, E13). Every number here is an app STARTING DEFAULT per PART A.2 item 15 - not a verified game fact. Stage offsets, trial counts and the 90 s block / 25 min session caps come from the spec (E7 amends Stage 1 to >=20 valid trials per direction per bucket, pooled n>=30 per direction per condition). The remaining analysis/solver constants are documented choices validated against synthetic profiles in tests (docs/CHANGELOG.md) and changeable here without touching code. Pitch jitter is deliberately small (Stage 1 +/-0.5 deg, Stage 2 +/-0.2 deg): the bot must stay near the crosshair vertical at spawn while 'small random pitch offset' is still randomised. Stage 2 uses a farther preset and a 0.75 target scale to make the head smaller (B6 Stage 2 'small head-size targets'); the hitbox scale factor remains adjustable through the Angular Size Reference tool.",
+  "provenance": {
+    "status": "starting-defaults",
+    "verifiedAt": "2026-11-18",
+    "patch": "13.10",
+    "note": "Spec-derived structure; all thresholds/weights are A.2 item 15 starting defaults, validated by simulation (tests), recorded in docs/CHANGELOG.md."
+  },
+  "pacing": {
+    "trialSeconds": 1.5,
+    "trialTimeoutSeconds": 5,
+    "blockCapSeconds": 90,
+    "sessionCapMinutes": 25,
+    "misClickWindowMs": 100
+  },
+  "warmup": {
+    "offsetsDeg": [10, 20, 35, 55, 80, 110],
+    "trialsPerDirectionPerBucket": 1,
+    "pitchJitterDeg": 0.5,
+    "distancePreset": "mid",
+    "targetScale": 1
+  },
+  "stages": [
+    {
+      "id": "stage1",
+      "name": "Static flick ladder",
+      "offsetsDeg": [10, 20, 35, 55, 80, 110],
+      "trialsPerDirectionPerBucket": 20,
+      "pitchJitterDeg": 0.5,
+      "distancePreset": "mid",
+      "targetScale": 1
+    },
+    {
+      "id": "stage2",
+      "name": "Micro-adjust and settle",
+      "offsetsDeg": [1, 2, 3, 4, 5, 6],
+      "trialsPerDirectionPerBucket": 20,
+      "pitchJitterDeg": 0.2,
+      "distancePreset": "far",
+      "targetScale": 0.75
+    }
+  ],
+  "analysis": {
+    "stage1": {
+      "onsetSpeedDegPerSec": 20,
+      "stopSpeedDegPerSec": 15,
+      "stopHoldMs": 40,
+      "submovementSpeedDegPerSec": 30
+    },
+    "stage2": {
+      "onsetSpeedDegPerSec": 5,
+      "stopSpeedDegPerSec": 3,
+      "stopHoldMs": 40,
+      "submovementSpeedDegPerSec": 5
+    }
+  },
+  "fatigue": {
+    "windowTrials": 20,
+    "varianceRatio": 1.5,
+    "minTrials": 40
+  },
+  "solver": {
+    "bracketFactor": 0.15,
+    "firstUpdateDamping": 0.5,
+    "convergenceRelativeDiff": 0.015,
+    "minValidPerDirection": 30,
+    "bootstrapResamples": 400,
+    "seed": 1509,
+    "weights": {
+      "headshotRate": 0.35,
+      "ballisticError": 0.3,
+      "submovementCount": 0.15,
+      "timeToClick": 0.2
+    },
+    "normalization": {
+      "ballisticErrorRadii": 1,
+      "submovementCount": 4,
+      "timeToClickMs": 1000
+    }
+  },
+  "bias": {
+    "preciseRadii": 0.15,
+    "clearRadii": 0.5
+  }
+}

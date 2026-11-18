@@ -25,6 +25,7 @@
     "core/**/*",
     "src/main/**/*",
     "src/preload/**/*",
+    "src/shared/**/*",
     "src/input/**/*",
     "src/render/**/*",
     "src/rt/**/*",

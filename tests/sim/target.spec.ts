@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { HITBOX_CONFIG } from '../../core/hitboxes'
 import { lookDirection, type ShotEvent } from '../../src/rt/hit'
-import { classifyShot, createShotResult } from '../../src/sim/target'
+import { classifyShot, classifyShotAt, createShotResult } from '../../src/sim/target'
 
 const DIST = 25
 const HEAD_Y = HITBOX_CONFIG.bot.head.centerYM // 1.55
@@ -189,5 +189,92 @@ describe('classifyShot', () => {
     const r = createShotResult()
     const returned = classifyShot(shotAt(0, pitchForHeight(HEAD_Y)), 0, DIST, r)
     expect(returned).toBe(r)
+  })
+})
+
+describe('classifyShotAt (arbitrary yaw offsets and target scale)', () => {
+  const DEG = Math.PI / 180
+
+  function targetAt(yawDeg: number, scale: number, distM = DIST): { headCenterXM: number; headCenterYM: number; headCenterZM: number; scale: number } {
+    const y = yawDeg * DEG
+    return {
+      headCenterXM: distM * Math.sin(y),
+      headCenterYM: HEAD_Y * scale,
+      headCenterZM: -distM * Math.cos(y),
+      scale
+    }
+  }
+
+  it('hits the head at a large lateral offset the camera has turned to', () => {
+    const r = createShotResult()
+    classifyShotAt(shotAt(80, pitchForHeight(HEAD_Y)), targetAt(80, 1), r)
+    expect(r.part).toBe('head')
+    expect(Math.abs(r.errorDegX)).toBeLessThan(1e-9)
+    expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
+  })
+
+  it('reports the underflick when a 110° Stage 1 target is still behind the view', () => {
+    const r = createShotResult()
+    // Spawn view (yaw 0) with the target 110° to the right: behind the ray,
+    // so no forward shot can reach it — a miss with the full angular error.
+    classifyShotAt(shotAt(0, pitchForHeight(HEAD_Y)), targetAt(110, 1), r)
+    expect(r.hit).toBe(false)
+    expect(r.part).toBeNull()
+    expect(r.errorDegX).toBeCloseTo(-110, 9)
+    // Turning the full 110° brings the same target dead ahead and hits. The
+    // target's stage-frame Z is positive here, which is exactly why the
+    // behind test must use the shot ray rather than the −Z hemisphere.
+    const turned = createShotResult()
+    classifyShotAt(shotAt(110, pitchForHeight(HEAD_Y)), targetAt(110, 1), turned)
+    expect(turned.part).toBe('head')
+    expect(Math.abs(turned.errorDegX)).toBeLessThan(1e-9)
+    // The signed chord offset stays meaningful for the behind case.
+    expect(r.errorHeadRadiiX).toBeLessThan(0)
+  })
+
+  it('supports a scaled target (Stage 2: scale 0.75 at 40 m)', () => {
+    const dist = 40
+    const scale = 0.75
+    const headY = HEAD_Y * scale
+    const r = createShotResult()
+    classifyShotAt(shotAt(0, pitchForHeight(headY, dist)), targetAt(0, scale, dist), r)
+    expect(r.part).toBe('head')
+    expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
+    // Endpoint error is measured in the SCALED head radius.
+    const pitch = pitchForHeight(headY, dist)
+    classifyShotAt(shotAt(1, pitch), targetAt(0, scale, dist), r)
+    const slant = Math.sqrt(dist * dist + headY * headY)
+    expect(r.errorHeadRadiiX).toBeCloseTo((Math.tan(1 * DEG) * slant) / (HEAD_R * scale), 9)
+    // The scaled head boundary is resolved exactly like the unscaled one.
+    const tangent = Math.atan(HEAD_R * scale / dist) / DEG
+    classifyShotAt(shotAt(tangent * (1 - 1e-4), pitch), targetAt(0, scale, dist), r)
+    expect(r.hit).toBe(true)
+    classifyShotAt(shotAt(tangent * (1 + 1e-4), pitch), targetAt(0, scale, dist), r)
+    expect(r.hit).toBe(false)
+  })
+
+  it('matches classifyShot for a straight-ahead offset bot', () => {
+    const botX = 3
+    const target = { headCenterXM: botX, headCenterYM: HEAD_Y, headCenterZM: -DIST, scale: HITBOX_CONFIG.scaleFactor }
+    const shot = shotAt((Math.atan2(botX, DIST) * 180) / Math.PI, pitchForHeight(HEAD_Y))
+    const a = createShotResult()
+    const b = createShotResult()
+    classifyShot(shot, botX, DIST, a)
+    classifyShotAt(shot, target, b)
+    expect(b).toEqual(a)
+  })
+
+  it('validates the target shape and treats coordinates behind the eye as a miss', () => {
+    const r = createShotResult()
+    expect(() => classifyShotAt(shotAt(0, 0), { headCenterXM: 0, headCenterYM: HEAD_Y, headCenterZM: -DIST, scale: 0 }, r)).toThrow(
+      /scale/
+    )
+    expect(() =>
+      classifyShotAt(shotAt(0, 0), { headCenterXM: Number.NaN, headCenterYM: HEAD_Y, headCenterZM: -DIST, scale: 1 }, r)
+    ).toThrow(/finite/)
+    expect(() =>
+      classifyShotAt(shotAt(0, 0), { headCenterXM: 0, headCenterYM: HEAD_Y, headCenterZM: 1, scale: 1 }, r)
+    ).not.toThrow()
+    expect(r.hit).toBe(false)
   })
 })

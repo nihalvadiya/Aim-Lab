@@ -46,6 +46,23 @@ export interface ShotResult {
   errorHeadRadiiY: number
 }
 
+/**
+ * An explicit target in the STAGE frame (the eye at the origin, +X right,
+ * +Y up, −Z straight ahead at yaw 0). The camera may have turned away from
+ * yaw 0 by the time of the click, so "in front" is decided against the shot
+ * ray, not against −Z. Stage trials place targets at arbitrary yaw/pitch
+ * offsets and scales, so the classifier must not assume the bot stands
+ * straight ahead.
+ */
+export interface ShotTarget {
+  /** Head-centre position relative to the eye, in metres. */
+  readonly headCenterXM: number
+  readonly headCenterYM: number
+  readonly headCenterZM: number
+  /** Uniform scale of the hit volumes about the bot's feet (B1.5 × stage). */
+  readonly scale: number
+}
+
 export function createShotResult(): ShotResult {
   return {
     hit: false,
@@ -62,7 +79,7 @@ export function createShotResult(): ShotResult {
 /**
  * Resolve `shot` against the bot standing at lateral offset `botXM` (m)
  * and distance `distanceM` (m, straight ahead on −Z). Deterministic and
- * allocation-free.
+ * allocation-free. Free-play convenience wrapper over `classifyShotAt`.
  */
 export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, out: ShotResult): ShotResult {
   const cfg = HITBOX_CONFIG
@@ -72,15 +89,42 @@ export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, 
   // is multiplied by s. The viewport applies the identical transform to
   // the bot meshes (bot.scale.setScalar(s)), so the rendered volume and
   // this analytic volume agree exactly at any scale (B15 correctness).
+  return classifyShotAt(
+    shot,
+    { headCenterXM: botXM, headCenterYM: cfg.bot.head.centerYM * s, headCenterZM: -distanceM, scale: s },
+    out
+  )
+}
+
+/**
+ * Resolve `shot` against an explicit target position and scale. The head
+ * centre is expressed in the stage frame, so any yaw/pitch offset (including
+ * the > 90° horizontal offsets Stage 1 specifies, once the player has turned
+ * to face them) and any target scale work with exactly the same arithmetic as
+ * the straight-ahead case.
+ */
+export function classifyShotAt(shot: ShotEvent, target: ShotTarget, out: ShotResult): ShotResult {
+  const cfg = HITBOX_CONFIG
+  if (!Number.isFinite(target.scale) || target.scale <= 0) {
+    throw new RangeError('target.scale must be a positive finite number')
+  }
+  const s = target.scale
   const headR = cfg.bot.head.radiusM * s
-  const headCY = cfg.bot.head.centerYM * s
   const ub = cfg.bot.upperBody
   const legs = cfg.bot.legs
+  const tx = target.headCenterXM
+  const ty = target.headCenterYM
+  const tz = target.headCenterZM
+  if (!Number.isFinite(tx) || !Number.isFinite(ty) || !Number.isFinite(tz)) {
+    throw new RangeError('target head centre coordinates must be finite numbers')
+  }
+  // The bot's feet sit directly below the head centre by the (scaled) head
+  // height; every volume is positioned from those feet.
+  const feetY = ty - cfg.bot.head.centerYM * s
 
-  // Head-centre direction → signed yaw/pitch errors.
-  const tx = botXM
-  const ty = headCY
-  const tz = -distanceM
+  // Head-centre direction → signed yaw/pitch errors. Defined for any
+  // direction, including the > 90° Stage 1 offsets when the player has not
+  // turned far enough (the errors then describe a large under/overflick).
   const yawTarget = Math.atan2(tx, -tz) // + = right of forward
   const planar = Math.sqrt(tx * tx + tz * tz)
   const pitchTarget = Math.atan2(ty, planar)
@@ -89,10 +133,32 @@ export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, 
   out.errorDegX = errX * DEG_PER_RAD
   out.errorDegY = errY * DEG_PER_RAD
   const slant = Math.sqrt(tx * tx + ty * ty + tz * tz)
-  const offXM = Math.tan(errX) * slant
-  const offYM = Math.tan(errY) * slant
+  // Behind the RAY, not behind the world −Z hemisphere: the camera may face
+  // any yaw (Stage 1 offsets exceed 90°), so a target at +Z is perfectly
+  // reachable once the player has turned that far. The dot product is the
+  // only correct test — a target at or behind the eye is unreachable by a
+  // forward ray and is a miss.
+  const toTargetDot = shot.dirX * tx + shot.dirY * ty + shot.dirZ * tz
+  const behind = toTargetDot <= 0
+  // In front of the eye the tangent mapping is the lateral offset at the
+  // target's distance (the definition the classifier has always used). For a
+  // target behind the ray the tangent diverges and flips sign past 90°, so
+  // the signed perpendicular (chord) offset is reported instead — the only
+  // meaningful "how far off" figure for a direction no forward ray reaches.
+  const offXM = (behind ? Math.sin(errX) : Math.tan(errX)) * slant
+  const offYM = (behind ? Math.sin(errY) : Math.tan(errY)) * slant
   out.errorHeadRadiiX = offXM / headR
   out.errorHeadRadiiY = offYM / headR
+
+  // A target behind the ray is unreachable: a miss with the errors above and
+  // no intersection test needed.
+  if (behind) {
+    out.hit = false
+    out.part = null
+    out.headshot = false
+    out.bodyshot = false
+    return out
+  }
 
   // Head sphere (priority 1).
   const tHead = raySphere(shot.dirX, shot.dirY, shot.dirZ, tx, ty, tz, headR)
@@ -105,10 +171,10 @@ export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, 
   }
 
   // Upper-body box (priority 2).
-  const ubCY = ((ub.yMinM + ub.yMaxM) / 2) * s
+  const ubCY = feetY + ((ub.yMinM + ub.yMaxM) / 2) * s
   const tUb = rayAabb(
     shot.dirX, shot.dirY, shot.dirZ,
-    botXM, ubCY, tz,
+    tx, ubCY, tz,
     (ub.widthM * s) / 2, ((ub.yMaxM - ub.yMinM) * s) / 2, (ub.depthM * s) / 2
   )
   if (tUb !== null) {
@@ -120,10 +186,10 @@ export function classifyShot(shot: ShotEvent, botXM: number, distanceM: number, 
   }
 
   // Legs box (priority 3).
-  const legCY = ((legs.yMinM + legs.yMaxM) / 2) * s
+  const legCY = feetY + ((legs.yMinM + legs.yMaxM) / 2) * s
   const tLeg = rayAabb(
     shot.dirX, shot.dirY, shot.dirZ,
-    botXM, legCY, tz,
+    tx, legCY, tz,
     (legs.widthM * s) / 2, ((legs.yMaxM - legs.yMinM) * s) / 2, (legs.depthM * s) / 2
   )
   if (tLeg !== null) {

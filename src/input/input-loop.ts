@@ -17,6 +17,14 @@ import type { RawPointerEventLike } from './types'
 
 const EVENT_RATE_WINDOW_MS = 1000
 
+/**
+ * Per-applied-sample observer. Called once for every raw sample the loop
+ * applies, in order, with the orientation AFTER the sample — exactly the
+ * stream a flick trial needs. Kept as a plain function so the hot path adds
+ * one null check per sample and no allocation.
+ */
+export type SampleListener = (tMs: number, yawDeg: number, pitchDeg: number) => void
+
 export class InputLoop {
   private readonly state: OrientationState
   private readonly buffer: OrientationRingBuffer
@@ -25,6 +33,7 @@ export class InputLoop {
   private windowStartT = 0
   private windowCount = 0
   private windowArmed = false
+  private listener: SampleListener | null = null
 
   /** Events per second over the last completed 1-second window. */
   observedEventsPerSecond = 0
@@ -33,6 +42,11 @@ export class InputLoop {
     this.state = state
     this.buffer = buffer
     this.sens = sens
+  }
+
+  /** Attach (or clear, with null) the per-sample observer. */
+  setSampleListener(listener: SampleListener | null): void {
+    this.listener = listener
   }
 
   /**
@@ -54,6 +68,8 @@ export class InputLoop {
   private processOne(t: number, dx: number, dy: number): void {
     this.state.update(dx, dy, this.sens)
     this.buffer.append(t, dx, dy, this.state.yawDeg, this.state.pitchDeg)
+    const listener = this.listener
+    if (listener !== null) listener(t, this.state.yawDeg, this.state.pitchDeg)
     if (!this.windowArmed) {
       this.windowArmed = true
       this.windowStartT = t

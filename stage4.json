@@ -1,0 +1,37 @@
+{
+  "_comment": "Stage 4 strafe-stop tracking (PART B 6 Stage 4) using the Stage 3 per-tracking metric set (PART B 7). Every number is an app STARTING DEFAULT per PART A.2 item 15, not a verified game fact: the spec fixes only the structure (counter-strafe patterns with stops; measures reversal handling and lag). Speeds and distances are the three conditions per axis; the target runs between +/-halfWidthM, decelerates linearly to a full stop over stopMs (a counter-strafe), holds holdMs, then reverses. stopMs is taken from movement.json's approximate 160 ms full-stop tier; holdMs and the three speeds are app defaults. Blocks are grouped by distance (three speeds x two windows = 6 windows = 72 s, inside the 90 s block cap); the unscored warm-up precedes them. The metric constants are the same definitions as Stage 3 and come from tracking.json's provenance/decisions.",
+  "provenance": {
+    "status": "starting-defaults",
+    "verifiedAt": "2026-11-18",
+    "patch": "13.10",
+    "note": "Spec-derived structure; stop duration references movement.json's approximate counter-strafe full-stop tier (160 ms). Speeds, hold duration and metric thresholds are A.2 item 15 starting defaults validated by simulation and recorded in docs/CHANGELOG.md."
+  },
+  "stage": {
+    "id": "stage4",
+    "name": "Strafe-stop tracking",
+    "speedsMps": [3, 4.5, 6],
+    "distancesM": [10, 25, 40],
+    "windowSeconds": 12,
+    "windowsPerCondition": 2,
+    "halfWidthM": 6,
+    "targetScale": 1,
+    "motion": { "kind": "strafe-stop", "stopMs": 160, "holdMs": 500 },
+    "warmup": {
+      "speedMps": 4.5,
+      "distanceM": 25,
+      "windowSeconds": 12
+    }
+  },
+  "blockCapSeconds": 90,
+  "sessionCapMinutes": 25,
+  "metrics": {
+    "onTargetRadiusFactor": 1,
+    "maxGapMs": 50,
+    "resampleHz": 250,
+    "maxLagMs": 300,
+    "reversalWindowMs": 200,
+    "tremorLowHz": 8,
+    "tremorHighHz": 12,
+    "tremorWarmupMs": 300
+  }
+}

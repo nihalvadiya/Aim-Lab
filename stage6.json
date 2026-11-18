@@ -1,0 +1,31 @@
+{
+  "_comment": "Stage 6 peek-flick (PART B 6 Stage 6). Starting defaults per PART A.2 item 15; the spec fixes the structure (enemy appears at head height from a corner with a reaction delay; counter-strafe then shoot; per weapon Phantom, Vandal, Spectre, Ghost). Four weapon blocks of ten scored trials plus one unscored warm-up. A target appears at a random 8–26° head-height offset after a 250–600 ms peek delay and is available for 1.5 s. The player can strafe with A/D; a shot is tagged stopped/moving from the simulated lateral velocity (movement.json run speed and 160 ms counter-strafe stop tier). No player translation is rendered; the target's bearing shifts with the simulated strafe, and the stage measures stop discipline alongside the B7 flick metrics.",
+  "provenance": {
+    "status": "starting-defaults",
+    "verifiedAt": "2026-11-18",
+    "patch": "13.10",
+    "note": "Structure from PART B 6 Stage 6; weapons/distance/offset pool/timing/trial counts are app starting defaults validated by simulation and recorded in docs/CHANGELOG.md."
+  },
+  "stage": {
+    "id": "stage6",
+    "name": "Peek flick",
+    "conditions": [
+      { "key": "phantom", "label": "Phantom", "weapon": "Phantom" },
+      { "key": "vandal", "label": "Vandal", "weapon": "Vandal" },
+      { "key": "spectre", "label": "Spectre", "weapon": "Spectre" },
+      { "key": "ghost", "label": "Ghost", "weapon": "Ghost" }
+    ],
+    "targetDistanceM": 25,
+    "targetScale": 0.75,
+    "offsetsDeg": [8, 14, 20, 26],
+    "pitchJitterDeg": 0.5,
+    "peekDelayMinMs": 250,
+    "peekDelayMaxMs": 600,
+    "responseWindowMs": 1500,
+    "trialsPerCondition": 10,
+    "warmupTrials": 1,
+    "interTrialMs": 600
+  },
+  "blockCapSeconds": 90,
+  "sessionCapMinutes": 25
+}

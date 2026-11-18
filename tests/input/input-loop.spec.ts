@@ -112,3 +112,41 @@ describe('hit-at-event ordering (B2.1 loop 2: orientation at the click event)', 
     expect(state.yawDeg).toBeCloseTo(14, 9) // 200 counts × 1 × 0.07 = 14°
   })
 })
+
+describe('per-sample observer (M7 trial capture)', () => {
+  it('reports every applied sample in order with the post-sample orientation', () => {
+    const { loop } = makeLoop(1)
+    const seen: Array<[number, number, number]> = []
+    loop.setSampleListener((t, yaw, pitch) => seen.push([t, yaw, pitch]))
+    loop.handleEvent({
+      timeStamp: 10,
+      movementX: 0,
+      movementY: 0,
+      coalesced: [
+        { timeStamp: 8, movementX: 10, movementY: -10 },
+        { timeStamp: 9, movementX: 5, movementY: 0 }
+      ]
+    })
+    expect(seen).toHaveLength(2)
+    expect(seen[0]?.[0]).toBe(8)
+    expect(seen[0]?.[1]).toBeCloseTo(0.7, 9) // 10 × 1 × 0.07
+    expect(seen[0]?.[2]).toBeCloseTo(0.7, 9) // pitch -= dy × sens × 0.07
+    expect(seen[1]?.[0]).toBe(9)
+    expect(seen[1]?.[1]).toBeCloseTo(1.05, 9)
+  })
+
+  it('emits exactly one sample per uncoalesced event and stops when cleared', () => {
+    const { loop } = makeLoop(0.5)
+    const count = { value: 0 }
+    const listener = (): void => {
+      count.value++
+    }
+    loop.setSampleListener(listener)
+    loop.handleEvent({ timeStamp: 1, movementX: 4, movementY: 0 })
+    loop.handleEvent({ timeStamp: 2, movementX: 4, movementY: 0 })
+    expect(count.value).toBe(2)
+    loop.setSampleListener(null)
+    loop.handleEvent({ timeStamp: 3, movementX: 4, movementY: 0 })
+    expect(count.value).toBe(2)
+  })
+})

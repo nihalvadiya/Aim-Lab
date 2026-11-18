@@ -23,6 +23,14 @@ import hitboxesJson from '../hitboxes.json'
 export const HITBOX_SCALE_MIN = 0.5
 export const HITBOX_SCALE_MAX = 2
 
+/**
+ * Camera (eye) height above the floor in metres. Valorant does not publish an
+ * eye height; 1.65 m is an app STARTING DEFAULT for a first-person view, kept
+ * here so the stage geometry (where a standing bot's head sits relative to the
+ * crosshair) is one constant instead of a number duplicated in the viewport.
+ */
+export const EYE_HEIGHT_M = 1.65
+
 export interface HeadHitbox {
   readonly shape: 'sphere'
   readonly centerYM: number

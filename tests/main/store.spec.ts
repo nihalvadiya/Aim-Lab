@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { openStore } from '../../src/main/store'
+import { openStore, type AimStore } from '../../src/main/store'
 import { buildStage0Completion, initialWindowsChecklist, confirmAutoItem } from '../../core/stage0'
 
 let sqliteLoadable = false
@@ -144,5 +144,159 @@ describe('openStore: JSON fallback path', () => {
     store.saveStage0({ v: 2 })
     expect(store.loadStage0()).toEqual({ v: 2 })
     store.close()
+  })
+})
+
+function stageRun(overrides: Partial<Parameters<AimStore['saveStageRun']>[0]> = {}): Parameters<AimStore['saveStageRun']>[0] {
+  return {
+    id: 'run-1',
+    stageId: 'stage1',
+    createdAt: '2026-11-18T10:00:00.000Z',
+    updatedAt: '2026-11-18T10:05:00.000Z',
+    completedTrials: 60,
+    totalTrials: 240,
+    complete: false,
+    snapshot: { version: 1, stageId: 'stage1', records: [] },
+    ...overrides
+  }
+}
+
+function solverRun(overrides: Partial<Parameters<AimStore['saveSolverRun']>[0]> = {}): Parameters<AimStore['saveSolverRun']>[0] {
+  return {
+    id: 'solve-1',
+    stageId: 'stage1',
+    pool: 'base',
+    createdAt: '2026-11-18T10:00:00.000Z',
+    updatedAt: '2026-11-18T10:05:00.000Z',
+    accepted: false,
+    payload: { status: 'ok', gain: 0.05 },
+    ...overrides
+  }
+}
+
+/** Storage-mode-agnostic run persistence assertions. */
+function exerciseRunPersistence(open: () => ReturnType<typeof openStore>): void {
+  const { store } = open()
+  expect(store.listStageRuns()).toEqual([])
+  expect(store.loadStageRun('run-1')).toBeNull()
+  expect(store.listSolverRuns()).toEqual([])
+  expect(store.loadSolverRun('solve-1')).toBeNull()
+
+  const run = stageRun()
+  store.saveStageRun(run)
+  expect(store.loadStageRun('run-1')).toEqual(run)
+  expect(store.listStageRuns()).toEqual([
+    {
+      id: 'run-1',
+      stageId: 'stage1',
+      createdAt: run.createdAt,
+      updatedAt: run.updatedAt,
+      completedTrials: 60,
+      totalTrials: 240,
+      complete: false
+    }
+  ])
+
+  // Re-saving updates the index and snapshot but never rewinds createdAt.
+  store.saveStageRun(
+    stageRun({ createdAt: '2027-01-01T00:00:00.000Z', updatedAt: '2026-11-18T11:00:00.000Z', completedTrials: 240, complete: true, snapshot: { version: 1, stageId: 'stage1', records: [1] } })
+  )
+  const reloaded = store.loadStageRun('run-1')
+  expect(reloaded?.createdAt).toBe(run.createdAt)
+  expect(reloaded?.updatedAt).toBe('2026-11-18T11:00:00.000Z')
+  expect(reloaded?.completedTrials).toBe(240)
+  expect(reloaded?.complete).toBe(true)
+  expect(reloaded?.snapshot).toEqual({ version: 1, stageId: 'stage1', records: [1] })
+
+  // Newest first, with the id as a stable tie-breaker.
+  store.saveStageRun(stageRun({ id: 'run-2', stageId: 'stage2', updatedAt: '2026-11-18T12:00:00.000Z' }))
+  store.saveStageRun(stageRun({ id: 'run-0', updatedAt: '2026-11-18T09:00:00.000Z' }))
+  expect(store.listStageRuns().map((entry) => entry.id)).toEqual(['run-2', 'run-1', 'run-0'])
+
+  const solve = solverRun()
+  store.saveSolverRun(solve)
+  expect(store.loadSolverRun('solve-1')).toEqual(solve)
+  expect(store.listSolverRuns()).toEqual([
+    {
+      id: 'solve-1',
+      stageId: 'stage1',
+      pool: 'base',
+      createdAt: solve.createdAt,
+      updatedAt: solve.updatedAt,
+      accepted: false
+    }
+  ])
+  store.saveSolverRun(solverRun({ pool: 'scoped', accepted: true, updatedAt: '2026-11-18T13:00:00.000Z' }))
+  expect(store.listSolverRuns()[0]?.pool).toBe('scoped')
+  expect(store.listSolverRuns()[0]?.accepted).toBe(true)
+  store.close()
+}
+
+describe('run persistence: validation', () => {
+  it('rejects malformed run records with a clear message', () => {
+    const dir = makeTempDir()
+    const { store } = openStore(dir, 'forbidden?name')
+    expect(() => store.saveStageRun(stageRun({ id: '' }))).toThrow(/id/)
+    expect(() => store.saveStageRun(stageRun({ completedTrials: -1 }))).toThrow(/completedTrials/)
+    expect(() => store.saveStageRun(stageRun({ completedTrials: 241 }))).toThrow(/cannot exceed/)
+    expect(() => store.saveStageRun(stageRun({ totalTrials: 1.5 }))).toThrow(/totalTrials/)
+    expect(() => store.saveStageRun(stageRun({ complete: 'yes' as never }))).toThrow(/complete/)
+    expect(() => store.saveStageRun(stageRun({ snapshot: undefined as never }))).toThrow(/snapshot/)
+    expect(() => store.saveSolverRun(solverRun({ pool: 'hipfire' as never }))).toThrow(/pool/)
+    expect(() => store.saveSolverRun(solverRun({ id: '' }))).toThrow(/id/)
+    expect(() => store.saveSolverRun(solverRun({ accepted: 1 as never }))).toThrow(/accepted/)
+    expect(() => store.saveSolverRun(solverRun({ payload: undefined as never }))).toThrow(/payload/)
+    store.close()
+  })
+})
+
+describe('run persistence: SQLite primary path', () => {
+  it.skipIf(!sqliteLoadable)('stores and reloads stage and solver runs', () => {
+    exerciseRunPersistence(() => openStore(makeTempDir()))
+  })
+})
+
+describe('run persistence: JSON fallback path', () => {
+  it('stores and reloads stage and solver runs', () => {
+    exerciseRunPersistence(() => openStore(makeTempDir(), 'forbidden?name'))
+  })
+
+  it('keeps a stage0-only file backwards compatible and preserves both sides', () => {
+    const dir = makeTempDir()
+    const file = path.join(dir, 'aimlab-state.json')
+    fs.writeFileSync(file, JSON.stringify({ stage0: { profile: { dpi: 800 } }, updatedAt: '2026-01-01' }), 'utf-8')
+    const { store } = openStore(dir, 'forbidden?name')
+    expect(store.loadStage0()).toEqual({ profile: { dpi: 800 } })
+    expect(store.listStageRuns()).toEqual([])
+    store.saveStageRun(stageRun())
+    store.saveSolverRun(solverRun())
+    // Writing runs does not drop Stage 0, and writing Stage 0 does not drop runs.
+    expect(store.loadStage0()).toEqual({ profile: { dpi: 800 } })
+    store.saveStage0({ profile: { dpi: 1600 } })
+    expect(store.listStageRuns()).toHaveLength(1)
+    expect(store.loadSolverRun('solve-1')?.pool).toBe('base')
+    const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, unknown>
+    expect(raw.stage0).toEqual({ profile: { dpi: 1600 } })
+    expect(Object.keys(raw.stageRuns as object)).toEqual(['run-1'])
+    expect(Object.keys(raw.solverRuns as object)).toEqual(['solve-1'])
+    store.close()
+  })
+
+  it('rejects a stored solver run with an unknown pool instead of guessing', () => {
+    const dir = makeTempDir()
+    const file = path.join(dir, 'aimlab-state.json')
+    const { store } = openStore(dir, 'forbidden?name')
+    store.saveSolverRun(solverRun())
+    store.close()
+    const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as {
+      solverRuns: Record<string, { pool: string }>
+    }
+    ;(raw.solverRuns['solve-1'] as { pool: string }).pool = 'hipfire'
+    fs.writeFileSync(file, JSON.stringify(raw), 'utf-8')
+    const reopened = openStore(dir, 'forbidden?name').store
+    expect(() => reopened.loadSolverRun('solve-1')).toThrow(/pool/)
+    expect(() => reopened.listSolverRuns()).toThrow(/pool/)
+    expect(() => reopened.loadStageRun('missing')).not.toThrow()
+    reopened.close()
   })
 })

@@ -1,0 +1,36 @@
+{
+  "_comment": "Stage 3 linear tracking (PART B 6) and its per-tracking metrics (PART B 7). Every number is an app STARTING DEFAULT per PART A.2 item 15, not a verified game fact: the spec fixes only 'constant-velocity strafes at 3 speeds, 3 distances; hold fire for fixed windows'. Speeds and distances are the three conditions per axis; windowSeconds is the fixed hold-fire window; windowsPerCondition gives each speed/distance cell two scored windows so its summary is not a single sample. Half-width bounds the strafe around the target's centre. Blocks are grouped by distance (three speeds x two windows = 6 windows = 72 s, inside the 90 s block cap); the unscored warm-up precedes them. Metric constants: on-target is the head radius; maxGapMs caps the weight of a sample gap so a stalled input stream cannot dominate a window; phase lag is searched up to 300 ms at 250 Hz; reversal overshoot is measured in the 200 ms after each target reversal; the tremor band is 8-12 Hz with a 300 ms filter warm-up.",
+  "provenance": {
+    "status": "starting-defaults",
+    "verifiedAt": "2026-11-18",
+    "patch": "13.10",
+    "note": "Spec-derived structure; all speeds, window lengths and metric thresholds are A.2 item 15 starting defaults validated by simulation (tests) and recorded in docs/CHANGELOG.md."
+  },
+  "stage": {
+    "id": "stage3",
+    "name": "Linear tracking",
+    "speedsMps": [2, 4, 6],
+    "distancesM": [10, 25, 40],
+    "windowSeconds": 12,
+    "windowsPerCondition": 2,
+    "halfWidthM": 6,
+    "targetScale": 1,
+    "warmup": {
+      "speedMps": 4,
+      "distanceM": 25,
+      "windowSeconds": 12
+    }
+  },
+  "blockCapSeconds": 90,
+  "sessionCapMinutes": 25,
+  "metrics": {
+    "onTargetRadiusFactor": 1,
+    "maxGapMs": 50,
+    "resampleHz": 250,
+    "maxLagMs": 300,
+    "reversalWindowMs": 200,
+    "tremorLowHz": 8,
+    "tremorHighHz": 12,
+    "tremorWarmupMs": 300
+  }
+}

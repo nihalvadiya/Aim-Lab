@@ -1,0 +1,30 @@
+{
+  "_comment": "Stage 7 scoped flick (PART B 6 Stage 7, E2, E3). Starting defaults per PART A.2 item 15; the spec fixes the structure (Operator flicks at 2.5x and 5x, one-shot head requirement, scope-in timing, quick-scope variants) and requires Scope Calibration. Ten scored trials per zoom plus one unscored warm-up. The screen blocks the stage until both zoom levels have a calibration record; it does not invent a scope formula. A target appears at head height after 200 ms and is available for 1.8 s. The player holds the right mouse button to scope; the left button fires. Scoped/ready state, scope dwell and headshot are recorded per trial.",
+  "provenance": {
+    "status": "starting-defaults",
+    "verifiedAt": "2026-11-18",
+    "patch": "13.10",
+    "note": "Structure from PART B 6 Stage 7; offsets/distance/timing/trial counts are app starting defaults. Scope prediction comes only from a user calibration, not from an assumed formula."
+  },
+  "stage": {
+    "id": "stage7",
+    "name": "Scoped flick",
+    "conditions": [
+      { "key": "operator-2.5", "label": "Operator 2.5x", "weapon": "Operator", "zoom": 2.5 },
+      { "key": "operator-5", "label": "Operator 5x", "weapon": "Operator", "zoom": 5 }
+    ],
+    "targetDistanceM": 25,
+    "targetScale": 0.75,
+    "offsetsDeg": [6, 12, 18],
+    "pitchJitterDeg": 0.5,
+    "peekDelayMinMs": 200,
+    "peekDelayMaxMs": 200,
+    "responseWindowMs": 1800,
+    "scopeInMs": 500,
+    "trialsPerCondition": 10,
+    "warmupTrials": 1,
+    "interTrialMs": 600
+  },
+  "blockCapSeconds": 90,
+  "sessionCapMinutes": 25
+}

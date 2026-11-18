@@ -77,6 +77,69 @@ button:hover {
   gap: 16px;
 }
 
+/* Milestone 7: Stages 1-2 session screen (functional layout; full design pass M11). */
+.stage-flow {
+  max-width: 980px;
+}
+
+.stage-viewport {
+  height: 58vh;
+}
+
+.stage-progress {
+  height: 4px;
+  margin-top: 8px;
+  background: var(--ink-800);
+  border: 1px solid var(--line);
+}
+
+.stage-progress > div {
+  height: 100%;
+  background: var(--accent);
+}
+
+.stage-panel {
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--ink-900);
+  border: 1px solid var(--line);
+}
+
+.stage-panel h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.stage-choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+/* Milestone 8: Stage 3 tracking summary table (functional layout; M11 design). */
+.tracking-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.tracking-table th,
+.tracking-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tracking-table th {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
 .stage0 {
   max-width: 760px;
 }
