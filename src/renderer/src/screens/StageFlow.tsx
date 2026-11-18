@@ -426,12 +426,19 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
       onFrame: handleFrame
     })
     viewportRef.current = viewport
+    // The orientation loop must apply the player's REAL current sensitivity
+    // (B3.5 "the solver searches cm/360 ... and only then converts to the
+    // user's DPI and in-game sensitivity"): the gain fit this screen feeds
+    // the solver is only valid at the sens it was measured under. Falls back
+    // to the viewport's own default (1.0) only when Stage 0 has not been
+    // completed yet, which already withholds any candidate (see `solverFor`).
+    if (stage0 !== null) viewport.setSens(stage0.profile.currentValorantSens)
     void viewport
       .enterRawLock()
       .then(() => setInputMode(viewport.getInputMode()))
       .catch(() => setInputMode(viewport.getInputMode()))
     return viewport
-  }, [handleFrame, handleShot])
+  }, [handleFrame, handleShot, stage0])
 
   /** Drop a viewport mounted for a resume attempt that could not start. */
   const releaseViewport = useCallback((): void => {

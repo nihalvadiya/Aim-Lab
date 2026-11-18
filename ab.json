@@ -1,0 +1,18 @@
+{
+  "_comment": "Stage 9 blind A/B sensitivity validation (PART B 6 Stage 9, B8.5/B8.6, C E10). The measurement battery is the SAME flick ladder as Stage 1 (same offsets/distance/target scale: B8.5 validates the Stage-1-derived candidate, so it must be measured the same way), but much shorter per block since this stage only needs to COMPARE two conditions' composites, not refit a gain. Each condition (candidate, baseline) runs blocksPerCondition blocks; blocks are presented to the player in a counterbalanced order (never more than one role in a row beyond the ABBA pairing) under blind labels 'A'/'B' that are bound to the two roles by a per-session coin flip, so the player cannot tell which block is which (B6 'the user cannot see which is which'). Pacing, solver weights/normalisation and bias thresholds are shared with Stage 1/2 via core/stages.ts (STAGES_CONFIG) rather than duplicated here. Every number is an app STARTING DEFAULT per PART A.2 item 15, validated by simulation (tests/core/ab.spec.ts) and recorded in docs/CHANGELOG.md.",
+  "provenance": {
+    "status": "starting-defaults",
+    "verifiedAt": "2026-11-18",
+    "patch": "13.10",
+    "note": "Spec-derived structure (B6 Stage 9, B8.5); trial counts and block count are A.2 item 15 starting defaults chosen to fit comfortably inside the 25-minute session cap (E7) while still giving >= 3 block-level composites per condition for a Welch CI on the composite difference."
+  },
+  "flick": {
+    "offsetsDeg": [10, 20, 35, 55, 80, 110],
+    "trialsPerDirectionPerBucketPerBlock": 1,
+    "pitchJitterDeg": 0.5,
+    "distancePreset": "mid",
+    "targetScale": 1
+  },
+  "blocksPerCondition": 4,
+  "minBlocksForCi": 3
+}

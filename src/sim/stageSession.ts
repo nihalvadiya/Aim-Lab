@@ -92,7 +92,8 @@ const MAX_TICK_MS = 60_000
  * outgrows the buffer (doubling), never per sample, and the same arrays are
  * handed to `deriveFlickMetrics` without copying.
  */
-class TrialRecorder {
+/** Exported for reuse by Stage 9's AB session (src/sim/abRunner.ts), which needs the same growable sample capture. */
+export class TrialRecorder {
   private t = new Float64Array(INITIAL_SAMPLE_CAPACITY)
   private yaw = new Float64Array(INITIAL_SAMPLE_CAPACITY)
   private pitch = new Float64Array(INITIAL_SAMPLE_CAPACITY)

@@ -139,12 +139,12 @@ export interface StageRunOptions {
   readonly sessionLimitMinutes?: number
 }
 
-interface CellToken {
+export interface CellToken {
   direction: 'left' | 'right'
   offsetDeg: number
 }
 
-function cellKey(token: CellToken): string {
+export function cellKey(token: CellToken): string {
   return `${token.direction}:${token.offsetDeg}`
 }
 
@@ -199,7 +199,8 @@ function definitionFor(stageId: RunStageId): {
  * twice in a row" is a B6 trial-design rule, so a plan that violates it is a
  * build error rather than a shuffled accident.
  */
-function orderBlock(
+/** Exported for reuse by Stage 9's blind A/B plan (src/sim/abRunner.ts), which needs the same no-repeat ordering across two interleaved conditions. */
+export function orderBlock(
   cells: readonly CellToken[],
   repetitions: number,
   previousKey: string | null,

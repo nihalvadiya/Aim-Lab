@@ -10,6 +10,7 @@ import TrackingFlow from './screens/TrackingFlow'
 import SwitchingFlow from './screens/SwitchingFlow'
 import PeekFlow from './screens/PeekFlow'
 import SprayFlow from './screens/SprayFlow'
+import AbFlow from './screens/AbFlow'
 import { mountTrainingViewport, type ViewportHandle } from './viewport'
 
 type View =
@@ -22,6 +23,7 @@ type View =
   | 'stage6'
   | 'stage7'
   | 'stage8'
+  | 'stage9'
   | 'viewport'
   | 'crosshair'
 
@@ -169,6 +171,14 @@ export default function App(): React.ReactElement {
     )
   }
 
+  if (view === 'stage9') {
+    return (
+      <main className="app">
+        <AbFlow onExit={() => setView('home')} />
+      </main>
+    )
+  }
+
   if (view === 'crosshair') {
     return (
       <main className="app">
@@ -271,6 +281,9 @@ export default function App(): React.ReactElement {
         </button>
         <button type="button" onClick={() => setView('stage8')}>
           Stage 8 — spray transfer (gated: no verified pattern)
+        </button>
+        <button type="button" onClick={() => setView('stage9')}>
+          Stage 9 — blind A/B validation
         </button>
         <button type="button" onClick={() => setView('viewport')}>
           Training viewport

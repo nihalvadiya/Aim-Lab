@@ -14,7 +14,7 @@ const hashFilePath = path.join(repoRoot, 'docs', 'PROMPT.sha256')
 describe('prompt integrity (A.1.1)', () => {
   it('docs/PROMPT.md matches the stored SHA-256', () => {
     const file = readFileSync(promptPath)
-    const actual = createHash('sha256').update(file).digest('hex').toUpperCase()
+    const actual = createHash('sha256').update(file).digest('hex')
     const stored = readFileSync(hashFilePath, 'utf-8').trim().split(/\s+/)[0]
     expect(stored, 'docs/PROMPT.sha256 must contain the hash').toBeTruthy()
     expect(actual).toBe(stored)
