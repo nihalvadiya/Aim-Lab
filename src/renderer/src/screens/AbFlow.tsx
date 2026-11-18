@@ -49,6 +49,21 @@ interface Candidate {
   readonly sourceStageRunId: string
 }
 
+/**
+ * What gets persisted for a Stage 9 run: the runner's own state PLUS the
+ * exact candidate/baseline sens it was started with. Without this, a run
+ * paused and resumed after the player finishes another Stage 1 session (or
+ * edits their current sens in Settings) would silently switch to different
+ * sens values mid-measurement — the two blind conditions must stay fixed for
+ * the life of one run, independent of whatever the "next run" candidate
+ * becomes in the meantime.
+ */
+interface AbPersistedRun {
+  readonly version: 1
+  readonly runner: AbRunSnapshot
+  readonly candidate: Candidate
+}
+
 function pct(fraction: number): string {
   return `${Math.round(fraction * 100)}%`
 }
@@ -146,6 +161,8 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
   const containerRef = useRef<HTMLDivElement | null>(null)
   const viewportRef = useRef<ViewportHandle | null>(null)
   const runnerRef = useRef<AbRunner | null>(null)
+  /** The candidate this run was started/resumed with — fixed for the run's life, independent of the live `candidate` state. */
+  const runCandidateRef = useRef<Candidate | null>(null)
   const runMetaRef = useRef<{ id: string; createdAt: string } | null>(null)
   const pendingAtRef = useRef<number | null>(null)
   const lastFrameRef = useRef(0)
@@ -163,12 +180,12 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
   const applySensForCurrentTrial = useCallback(() => {
     const runner = runnerRef.current
     const viewport = viewportRef.current
-    const cand = candidate
+    const cand = runCandidateRef.current
     if (runner === null || viewport === null || cand === null) return
     const trial = runner.currentTrial
     if (trial === null) return
     viewport.setSens(trial.role === 'candidate' ? cand.candidateSens : cand.baselineSens)
-  }, [candidate])
+  }, [])
 
   const publish = useCallback(() => {
     const runner = runnerRef.current
@@ -187,9 +204,10 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
   const saveRun = useCallback(async (): Promise<void> => {
     const runner = runnerRef.current
     const meta = runMetaRef.current
-    if (runner === null || meta === null) return
+    const cand = runCandidateRef.current
+    if (runner === null || meta === null || cand === null) return
     try {
-      const snapshot: AbRunSnapshot = runner.snapshot()
+      const snapshot: AbPersistedRun = { version: 1, runner: runner.snapshot(), candidate: cand }
       await window.aimlab.saveStageRun({
         id: meta.id,
         stageId: 'stage9',
@@ -207,7 +225,7 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
 
   const recommendationFor = useCallback(
     (gate: AbResult['gate']): RecommendationResult | null => {
-      const cand = candidate
+      const cand = runCandidateRef.current
       if (cand === null || stage0 === null) return null
       const calibration = loadScopeCalibration()
       return buildRecommendation({
@@ -220,7 +238,7 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
         scopeModel: calibration?.entries[0]?.model ?? null
       })
     },
-    [candidate, inputMode, stage0]
+    [inputMode, stage0]
   )
 
   const saveRecommendation = useCallback(
@@ -242,7 +260,7 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
         // Best effort.
       }
     },
-    [candidate, inputMode, stage0]
+    [recommendationFor]
   )
 
   const recommendation = useMemo<RecommendationResult | null>(() => {
@@ -411,16 +429,20 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
   }, [saveRun])
 
   useEffect(() => {
-    if (stage0 === null || stage1Runs.length === 0) return
-    void Promise.all(stage1Runs.map((r) => window.aimlab.loadStageRun(r.id))).then((records) => {
-      for (const record of records) {
-        if (record === null) continue
-        const c = candidateFromStage1(record, stage0)
-        if (c !== null) {
-          setCandidate(c)
-          return
-        }
-      }
+    // Only the MOST RECENT Stage 1 run (listStageRuns is newest-first)
+    // counts: an older run's gain is a measurement of the player's aim as it
+    // was then, and may already be stale (the player may have re-run Stage 1
+    // precisely because they changed something). Falling back through
+    // history to find an older run that happens to show a significant gain
+    // would resurface a candidate the player's own more recent data has
+    // already superseded.
+    const latest = stage1Runs[0]
+    if (stage0 === null || latest === undefined) {
+      setCandidate(null)
+      return
+    }
+    void window.aimlab.loadStageRun(latest.id).then((record) => {
+      setCandidate(record === null ? null : candidateFromStage1(record, stage0))
     })
   }, [stage0, stage1Runs])
 
@@ -431,6 +453,7 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
     const seed = Math.floor(Math.random() * 0xffff_fffe) + 1
     const runner = new AbRunner(seed)
     runnerRef.current = runner
+    runCandidateRef.current = candidate
     runMetaRef.current = { id: `run-${Date.now().toString(36)}-stage9`, createdAt: new Date().toISOString() }
     lastFrameRef.current = performance.now()
     setStarted(true)
@@ -451,8 +474,10 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
         setResume(null)
         return
       }
-      const runner = AbRunner.fromSnapshot(record.snapshot as AbRunSnapshot)
+      const persisted = record.snapshot as AbPersistedRun
+      const runner = AbRunner.fromSnapshot(persisted.runner)
       runnerRef.current = runner
+      runCandidateRef.current = persisted.candidate
       runMetaRef.current = { id: record.id, createdAt: record.createdAt }
       lastFrameRef.current = performance.now()
       setStarted(true)
