@@ -52,12 +52,16 @@ export interface CrosshairConfig {
 }
 
 export const DEFAULT_CROSSHAIR: CrosshairConfig = {
-  colorPreset: 'cyan',
-  colorHex: '#00FFFF',
+  colorPreset: 'white',
+  colorHex: '#FFFFFF',
   opacity: 1,
-  inner: { enabled: true, length: 4, thickness: 2, offset: 3 },
+  // Precision default: a 2 px centre dot with a 1 px black outline, no lines.
+  // A dot never covers a head-sized target the way arms do, and the outline
+  // keeps it readable on bright targets and walls. Lines stay one click away
+  // in the editor (their values are kept so enabling them looks right).
+  inner: { enabled: false, length: 5, thickness: 2, offset: 3 },
   outer: { enabled: false, length: 2, thickness: 2, offset: 6 },
-  dot: { enabled: false, thickness: 1 },
+  dot: { enabled: true, thickness: 2 },
   outline: { enabled: true, thickness: 1 }
 }
 
