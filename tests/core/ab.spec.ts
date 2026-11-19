@@ -2,8 +2,9 @@
  * Stage 9 blind A/B config + B8.5 gate tests (PART B 6 Stage 9, B8.5, C E10).
  */
 import { describe, expect, it } from 'vitest'
-import { HITBOX_CONFIG, angularSizeDeg, distancePresetM } from '../../core/hitboxes'
-import { STAGES_CONFIG } from '../../core/stages'
+import { distancePresetM } from '../../core/hitboxes'
+import { FRONT_FACING_OFFSET_LIMIT_DEG, STAGES_CONFIG } from '../../core/stages'
+import { targetAngularRadiusDeg, targetHalfExtentM } from '../../core/targets'
 import {
   AB_CONFIG,
   abDistanceM,
@@ -36,14 +37,19 @@ describe('AB_CONFIG', () => {
   })
 
   it('reuses the Stage 1 flick-ladder offsets', () => {
-    expect(AB_CONFIG.flick.offsetsDeg).toEqual([10, 20, 35, 55, 80, 110])
+    expect(AB_CONFIG.flick.offsetsDeg).toEqual([5, 10, 15, 20, 25, 30])
+    expect(AB_CONFIG.flick.offsetsDeg).toEqual(STAGES_CONFIG.stages[0]?.offsetsDeg)
+    expect(Math.max(...AB_CONFIG.flick.offsetsDeg)).toBeLessThan(FRONT_FACING_OFFSET_LIMIT_DEG)
   })
 
   it('derives the AB battery distance and target radius from the hitbox config', () => {
     const expectedDistance = distancePresetM(AB_CONFIG.flick.distancePreset)
     expect(abDistanceM()).toBe(expectedDistance)
-    const radiusM = HITBOX_CONFIG.bot.head.radiusM * HITBOX_CONFIG.scaleFactor * AB_CONFIG.flick.targetScale
-    expect(abTargetRadiusDeg()).toBeCloseTo(angularSizeDeg(radiusM, expectedDistance) / 2, 12)
+    // Since M13 the shootable volume is the solid practice primitive (sphere /
+    // cube), so the AB battery's nominal radius is that half-extent at the
+    // battery distance and scale — not the old humanoid head sphere.
+    const radiusM = targetHalfExtentM(AB_CONFIG.flick.targetScale)
+    expect(abTargetRadiusDeg()).toBeCloseTo(targetAngularRadiusDeg(radiusM, expectedDistance), 12)
   })
 
   it('estimates both conditions worth of trials at the shared pacing', () => {
@@ -60,6 +66,7 @@ describe('AB_CONFIG', () => {
     invalid((c) => (c.flick.offsetsDeg = []))
     invalid((c) => (c.flick.offsetsDeg = [0]))
     invalid((c) => (c.flick.offsetsDeg = [181]))
+    invalid((c) => (c.flick.offsetsDeg = [FRONT_FACING_OFFSET_LIMIT_DEG]))
     invalid((c) => (c.flick.trialsPerDirectionPerBucketPerBlock = 0))
     invalid((c) => (c.flick.trialsPerDirectionPerBucketPerBlock = 1.5))
     invalid((c) => (c.flick.pitchJitterDeg = -1))

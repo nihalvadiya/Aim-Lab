@@ -21,8 +21,9 @@
  * Pure module: no DOM, no I/O, no dates.
  */
 import abJson from '../ab.json'
-import { HITBOX_CONFIG, angularSizeDeg, distancePresetM, type DistancePreset } from './hitboxes'
-import { STAGES_CONFIG } from './stages'
+import { HITBOX_CONFIG, distancePresetM, type DistancePreset } from './hitboxes'
+import { FRONT_FACING_OFFSET_LIMIT_DEG, STAGES_CONFIG } from './stages'
+import { targetAngularRadiusDeg, targetHalfExtentM } from './targets'
 import { mean, sampleVariance, tCritical95 } from './stats'
 
 export interface AbFlickConfig {
@@ -60,7 +61,11 @@ export function validateAbConfig(c: AbConfig): AbConfig {
     throw new RangeError('flick.offsetsDeg must be a non-empty array')
   }
   for (const o of c.flick.offsetsDeg) {
-    if (!Number.isFinite(o) || o <= 0 || o > 180) throw new RangeError('flick.offsetsDeg entries must be degrees in (0, 180]')
+    if (!Number.isFinite(o) || o <= 0 || o >= FRONT_FACING_OFFSET_LIMIT_DEG) {
+      throw new RangeError(
+        `flick.offsetsDeg entries must stay inside the ${FRONT_FACING_OFFSET_LIMIT_DEG}° forward spawn cone`
+      )
+    }
   }
   assertPositiveInteger(c.flick.trialsPerDirectionPerBucketPerBlock, 'flick.trialsPerDirectionPerBucketPerBlock')
   assertNonNegative(c.flick.pitchJitterDeg, 'flick.pitchJitterDeg')
@@ -88,10 +93,9 @@ export function abDistanceM(): number {
   return distancePresetM(AB_CONFIG.flick.distancePreset)
 }
 
-/** Angular head radius (degrees) at the AB battery's distance and target scale. */
+/** Angular target radius (degrees) at the AB battery's distance and scale. */
 export function abTargetRadiusDeg(): number {
-  const radiusM = HITBOX_CONFIG.bot.head.radiusM * HITBOX_CONFIG.scaleFactor * AB_CONFIG.flick.targetScale
-  return angularSizeDeg(radiusM, abDistanceM()) / 2
+  return targetAngularRadiusDeg(targetHalfExtentM(AB_CONFIG.flick.targetScale), abDistanceM())
 }
 
 /** Active seconds for one full AB run (both conditions, every block) at the shared pacing. */
