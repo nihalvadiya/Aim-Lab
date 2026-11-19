@@ -14,7 +14,7 @@
       { "key": "operator-5", "label": "Operator 5x", "weapon": "Operator", "zoom": 5 }
     ],
     "targetDistanceM": 25,
-    "targetScale": 0.75,
+    "targetScale": 1,
     "offsetsDeg": [6, 12, 18],
     "pitchJitterDeg": 0.5,
     "peekDelayMinMs": 200,

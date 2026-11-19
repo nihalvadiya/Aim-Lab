@@ -1,5 +1,5 @@
 {
-  "_comment": "Stage 5 target switching (PART B 6 Stage 5) and its transfer/re-acquisition metrics. Starting defaults per PART A.2 item 15: the spec fixes only the structure (2–3 bots at spread angles; flick–settle–click then re-flick; measures transfer cost and re-acquisition). Three bots are placed at distinct yaw slots from anglePoolDeg at 25 m; the activation order is seeded and never repeats the signed position pair back-to-back. A trial ends when all three are hit or trialLimitMs elapses. 30 scored trials in three 10-trial blocks plus one unscored warm-up trial; a 6 s limit keeps a block at 60 s, inside the 90 s cap. targetScale 0.75 makes the head a small flick target (B6 'bots at spread angles'), and radiusDeg is derived from hitboxes.json. The 600 ms inter-trial gap matches the other session screens.",
+  "_comment": "Stage 5 target switching (PART B 6 Stage 5) and its transfer/re-acquisition metrics. Starting defaults per PART A.2 item 15: the spec fixes only the structure (2–3 bots at spread angles; flick–settle–click then re-flick; measures transfer cost and re-acquisition). Three bots are placed at distinct yaw slots from anglePoolDeg (±10°/±20°, so the widest switch is 40° and every bot is inside the 32° forward spawn cone) at 25 m; the activation order is seeded and never repeats the signed position pair back-to-back. A trial ends when all three are hit or trialLimitMs elapses. 30 scored trials in three 10-trial blocks plus one unscored warm-up trial; a 6 s limit keeps a block at 60 s, inside the 90 s cap. Targets are real head size (targetScale 1 on the 0.10 m head-hitbox radius, ~0.46 deg at 25 m), and radiusDeg is derived from hitboxes.json. The 600 ms inter-trial gap matches the other session screens.",
   "provenance": {
     "status": "starting-defaults",
     "verifiedAt": "2026-11-18",
@@ -11,8 +11,8 @@
     "name": "Target switching",
     "targetCount": 3,
     "distanceM": 25,
-    "targetScale": 0.75,
-    "anglePoolDeg": [-28, -14, 14, 28],
+    "targetScale": 1,
+    "anglePoolDeg": [-20, -10, 10, 20],
     "pitchJitterDeg": 1,
     "trialLimitMs": 6000,
     "scoredTrials": 30,

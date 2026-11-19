@@ -1,5 +1,5 @@
 {
-  "_comment": "Stage 6 peek-flick (PART B 6 Stage 6). Starting defaults per PART A.2 item 15; the spec fixes the structure (enemy appears at head height from a corner with a reaction delay; counter-strafe then shoot; per weapon Phantom, Vandal, Spectre, Ghost). Four weapon blocks of ten scored trials plus one unscored warm-up. A target appears at a random 8–26° head-height offset after a 250–600 ms peek delay and is available for 1.5 s. The player can strafe with A/D; a shot is tagged stopped/moving from the simulated lateral velocity (movement.json run speed and 160 ms counter-strafe stop tier). No player translation is rendered; the target's bearing shifts with the simulated strafe, and the stage measures stop discipline alongside the B7 flick metrics.",
+  "_comment": "Stage 6 peek-flick (PART B 6 Stage 6). Starting defaults per PART A.2 item 15; the spec fixes the structure (enemy appears at head height from a corner with a reaction delay; counter-strafe then shoot; per weapon Phantom, Vandal, Spectre, Ghost). Four weapon blocks of ten scored trials plus one unscored warm-up. A target appears at a random 7–22° head-height offset (inside the 32° forward spawn cone) after a 250–600 ms peek delay and is available for 1.5 s. The player can strafe with A/D; a shot is tagged stopped/moving from the simulated lateral velocity (movement.json run speed and 160 ms counter-strafe stop tier). No player translation is rendered; the target's bearing shifts with the simulated strafe, and the stage measures stop discipline alongside the B7 flick metrics.",
   "provenance": {
     "status": "starting-defaults",
     "verifiedAt": "2026-11-18",
@@ -16,8 +16,8 @@
       { "key": "ghost", "label": "Ghost", "weapon": "Ghost" }
     ],
     "targetDistanceM": 25,
-    "targetScale": 0.75,
-    "offsetsDeg": [8, 14, 20, 26],
+    "targetScale": 1,
+    "offsetsDeg": [7, 12, 17, 22],
     "pitchJitterDeg": 0.5,
     "peekDelayMinMs": 250,
     "peekDelayMaxMs": 600,
