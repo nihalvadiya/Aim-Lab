@@ -26,7 +26,8 @@ import {
   scopedDegPerCount,
   sensFromCm,
   toPlainDecimalString,
-  vFovFromHFov
+  vFovFromHFov,
+  hFovFromVFov
 } from '../../core/sensitivity'
 
 describe('math goldens (PART B 15)', () => {
@@ -221,6 +222,22 @@ describe('angle/pixel projection (verified FOV model)', () => {
     expect(vFovFromHFov(103, 16 / 9)).toBeCloseTo(70.53, 2)
     expect(vFovFromHFov(103, 16 / 10)).toBeCloseTo(76.32, 2)
     expect(vFovFromHFov(103, 4 / 3)).toBeCloseTo(86.63, 2)
+  })
+})
+
+describe('hFovFromVFov (E9 locked-axis inverse)', () => {
+  it('is the exact inverse of vFovFromHFov at several aspect ratios', () => {
+    for (const aspect of [16 / 9, 16 / 10, 4 / 3, 21 / 9]) {
+      const v = vFovFromHFov(103, aspect)
+      expect(hFovFromVFov(v, aspect)).toBeCloseTo(103, 9)
+    }
+  })
+
+  it('rejects invalid arguments', () => {
+    expect(() => hFovFromVFov(180, 16 / 9)).toThrow(RangeError)
+    expect(() => hFovFromVFov(0, 16 / 9)).toThrow(RangeError)
+    expect(() => hFovFromVFov(Number.NaN, 16 / 9)).toThrow(RangeError)
+    expect(() => hFovFromVFov(70.53, 0)).toThrow(RangeError)
   })
 })
 

@@ -299,6 +299,22 @@ export function vFovFromHFov(hFovDeg: number, aspect: number): number {
 }
 
 /**
+ * The exact inverse of `vFovFromHFov` (E9): horizontal FOV for a LOCKED
+ * vertical FOV at a display aspect ratio. Needed because PART B only pins
+ * the 103° figure as the horizontal FOV "at 16:9"; which axis Valorant
+ * actually locks at other aspect ratios is unverified (E9), so the app must
+ * be able to compute either direction once the user picks which axis to
+ * treat as locked.
+ */
+export function hFovFromVFov(vFovDeg: number, aspect: number): number {
+  if (!Number.isFinite(vFovDeg) || vFovDeg <= 0 || vFovDeg >= 180) {
+    throw new RangeError('vFovDeg must satisfy 0 < vFovDeg < 180')
+  }
+  assertPositive(aspect, 'aspect')
+  return 2 * (Math.atan(Math.tan((vFovDeg / 2) * RAD_PER_DEG) * aspect) / RAD_PER_DEG)
+}
+
+/**
  * Pluggable scope model (PART B 1.5 + E3).
  * A: angular-consistent, zoomFov = 103°/zoom (favoured by the audit).
  * B: pure multiplier.
@@ -345,4 +361,37 @@ export function keepScopedFeelMultiplier(oldSens: number, oldMult: number, newSe
   assertNonNegative(oldMult, 'oldMult')
   assertPositive(newSens, 'newSens')
   return (oldSens * oldMult) / newSens
+}
+
+/** A concrete DPI + in-game sensitivity that realises a cm/360 target. */
+export interface SettingForCm360 {
+  readonly dpi: number
+  /** The value to enter in Valorant (3 decimals). */
+  readonly sens: number
+  /** cm/360 the rounded setting actually produces. */
+  readonly exactCm360: number
+  /** (exact − requested) / requested × 100. */
+  readonly roundingErrorPct: number
+}
+
+/**
+ * The setting to hand a player for a cm/360 target: stay at their DPI unless
+ * that DPI cannot express the target within 0.5 % after Valorant's 3-decimal
+ * rounding (far below what a hand can feel); otherwise the nearest DPI that
+ * can. One shared rule so every screen and the analyst round identically.
+ */
+export function settingForCm360(cm360Target: number, currentDpi: number): SettingForCm360 {
+  assertPositive(cm360Target, 'cm360Target')
+  assertPositive(currentDpi, 'currentDpi')
+  if (!Number.isInteger(currentDpi)) throw new RangeError('currentDpi must be an integer')
+  const atCurrent = roundToValorantPrecision(sensFromCm(currentDpi, cm360Target), currentDpi)
+  if (Math.abs(atCurrent.deltaPercent) <= 0.5) {
+    return { dpi: currentDpi, sens: atCurrent.sens, exactCm360: atCurrent.exactCm, roundingErrorPct: atCurrent.deltaPercent }
+  }
+  // Nearest DPI to the current one; the stable sort keeps the better-ranked
+  // candidate when two are equally near. bestDpiForTarget always returns some.
+  const nearest = [...bestDpiForTarget(cm360Target, [200, 6400], SENS_DECIMALS, 5).candidates].sort(
+    (a, b) => Math.abs(a.dpi - currentDpi) - Math.abs(b.dpi - currentDpi)
+  )[0] as DpiCandidate
+  return { dpi: nearest.dpi, sens: nearest.sens, exactCm360: nearest.exactCm, roundingErrorPct: nearest.errorPercent }
 }
