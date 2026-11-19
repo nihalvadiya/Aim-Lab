@@ -4,14 +4,24 @@
  * All constants come from the root `stages.json`, whose values are app
  * STARTING DEFAULTS per PART A.2 item 15 (validated by simulation in
  * tests/core/stages.spec.ts and recorded in docs/CHANGELOG.md) except the
- * structure the spec fixes: Stage 1 offsets {10,20,35,55,80,110}°, Stage 2
- * offsets 1°-6°, >= 20 valid trials per direction per bucket (E7), ~90 s
- * blocks and a 25-minute session cap.
+ * structure the spec fixes: Stage 2 offsets 1°-6°, >= 20 valid trials per
+ * direction per bucket (E7), ~90 s blocks and a 25-minute session cap.
+ *
+ * Deviation, user-requested: the spec's Stage 1 ladder
+ * {10,20,35,55,80,110}° was replaced by the forward ladder
+ * {5,10,15,20,25,30}°. At the 103° horizontal FOV the 80° and 110° buckets
+ * were off-screen or behind the player, and the interim {…,40,50}° ladder
+ * still spawned at the screen edge. Every bucket now sits inside the
+ * FRONT_FACING_OFFSET_LIMIT_DEG cone. The six-bucket shape (and 240-trial
+ * count) is unchanged; see docs/CHANGELOG.md.
  *
  * Pure module: no DOM, no I/O, no dates. Pure planning functions only.
  */
 import stagesJson from '../stages.json'
-import { HITBOX_CONFIG, EYE_HEIGHT_M, angularSizeDeg, distancePresetM, type DistancePreset } from './hitboxes'
+import { HITBOX_CONFIG, distancePresetM, type DistancePreset } from './hitboxes'
+import { mountedTargetPitchDeg } from './placement'
+import { targetAngularRadiusDeg, targetHalfExtentM } from './targets'
+import { H_FOV_DEG } from './sensitivity'
 
 export const STAGE_IDS = ['stage1', 'stage2'] as const
 export type StageId = (typeof STAGE_IDS)[number]
@@ -119,12 +129,28 @@ function assertPositiveInteger(x: number, name: string): void {
   if (!Number.isInteger(x) || x < 1) throw new RangeError(`${name} must be a positive integer`)
 }
 
+/**
+ * The forward spawn cone: no stage may place a target centre this far (or
+ * farther) from the crosshair. 32° sits at ~49% of the way from screen centre
+ * to the edge at the verified 103° horizontal FOV, so every target appears in
+ * the central field of view and is reached with a wrist/arm flick — never a
+ * body turn. This is the single structural guard behind "targets always
+ * appear in front": every stage validator (flick, A/B, switching, peek,
+ * scoped peek) checks against it, so an off-centre ladder is rejected at load
+ * time instead of being discovered as an unplayable trial. The old limit was
+ * the half-FOV (51.5°), which still let a 50° bucket spawn at 95% of the way
+ * to the screen edge.
+ */
+export const FRONT_FACING_OFFSET_LIMIT_DEG = 32
+
 function validateOffsets(offsets: readonly number[], name: string): void {
   if (!Array.isArray(offsets) || offsets.length === 0) throw new RangeError(`${name} must be a non-empty array`)
   for (const o of offsets) {
-    // Horizontal offsets may exceed 90 degrees (Stage 1 includes 110 degrees);
-    // the bound is only that the target is not behind the player (> 180).
-    if (!Number.isFinite(o) || o <= 0 || o > 180) throw new RangeError(`${name} entries must be degrees in (0, 180]`)
+    if (!Number.isFinite(o) || o <= 0 || o >= FRONT_FACING_OFFSET_LIMIT_DEG) {
+      throw new RangeError(
+        `${name} entries must be degrees in (0, ${FRONT_FACING_OFFSET_LIMIT_DEG}) (the forward spawn cone) so every target appears in the central view of the ${H_FOV_DEG}° FOV`
+      )
+    }
   }
 }
 
@@ -241,34 +267,34 @@ export function warmupDistanceM(): number {
 }
 
 /**
- * Target radius (degrees) for a stage: the configured head radius scaled by
- * the global hitbox scale (B1.5) and the stage's target scale, seen at the
- * stage distance. This is the unit of the "target-radius" endpoint error
- * (0 = centre, +/-1 = edge of head).
+ * Target angular radius (degrees) for a stage: the target's half-extent,
+ * scaled by the global factor (B1.5) and the stage's target scale, seen at
+ * the stage distance. This is the unit of the "target-radius" endpoint error
+ * (0 = centre, ±1 = nominal edge).
  */
 export function stageTargetRadiusDeg(id: StageId): number {
   const stage = stageDefinition(id)
-  const radiusM = HITBOX_CONFIG.bot.head.radiusM * HITBOX_CONFIG.scaleFactor * stage.targetScale
-  return angularSizeDeg(radiusM, distancePresetM(stage.distancePreset)) / 2
+  return targetAngularRadiusDeg(
+    targetHalfExtentM(stage.targetScale),
+    distancePresetM(stage.distancePreset)
+  )
 }
 
-/** Target radius (degrees) for the warm-up block. */
+/** Target angular radius (degrees) for the warm-up block. */
 export function warmupTargetRadiusDeg(): number {
   const w = STAGES_CONFIG.warmup
-  const radiusM = HITBOX_CONFIG.bot.head.radiusM * HITBOX_CONFIG.scaleFactor * w.targetScale
-  return angularSizeDeg(radiusM, distancePresetM(w.distancePreset)) / 2
+  return targetAngularRadiusDeg(targetHalfExtentM(w.targetScale), distancePresetM(w.distancePreset))
 }
 
 /**
- * Spawn-view pitch (degrees) for a standing bot at `distanceM` with the
- * given target scale: the direction from the eye to the head centre when the
- * bot stands on the floor. The crosshair resets to this pitch at every trial,
- * so a head-size target appears where a real enemy's head would be while the
- * randomly jittered pitch offset is measured from a consistent reference
- * (the pitch offsets themselves are the plan's jitter).
+ * Spawn-view pitch (degrees) for a mounted target at `distanceM`: the
+ * direction from the eye to the target centre at head height. The crosshair
+ * resets to this pitch at every trial, so the target appears where a head
+ * genuinely is while the randomly jittered pitch offset is measured from a
+ * consistent reference.
  *
- * Positive = looking up. With the shipped geometry the head centre is below
- * the 1.65 m eye line, so this is a small negative angle (≈ -0.23° at 25 m).
+ * Positive = looking up. The head centre (1.55 m) is just under the 1.65 m eye
+ * line, so this is a very small negative angle (≈ -0.23° at 25 m).
  */
 export function stageSpawnPitchDeg(distanceM: number, targetScale: number): number {
   if (!Number.isFinite(distanceM) || distanceM <= 0) {
@@ -277,8 +303,9 @@ export function stageSpawnPitchDeg(distanceM: number, targetScale: number): numb
   if (!Number.isFinite(targetScale) || targetScale <= 0) {
     throw new RangeError('targetScale must be a positive finite number')
   }
-  const headCenterY = HITBOX_CONFIG.bot.head.centerYM * HITBOX_CONFIG.scaleFactor * targetScale
-  return Math.atan2(headCenterY - EYE_HEIGHT_M, distanceM) * (180 / Math.PI)
+  // Delegated to the one placement implementation so the spawn view,
+  // the rendered mesh and the analytic volume can never drift apart.
+  return mountedTargetPitchDeg(distanceM, targetScale)
 }
 
 /** Trials in one condition of a stage: buckets x 2 directions x repeats. */

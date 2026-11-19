@@ -8,8 +8,11 @@
  */
 import { describe, expect, it } from 'vitest'
 import { HITBOX_CONFIG } from '../../core/hitboxes'
+import { H_FOV_DEG } from '../../core/sensitivity'
+import { TARGET_BASE_HALF_EXTENT_M } from '../../core/targets'
 import {
   STAGES_CONFIG,
+  FRONT_FACING_OFFSET_LIMIT_DEG,
   analysisConfigFor,
   assertSessionWithinCap,
   blockTrialCount,
@@ -52,10 +55,16 @@ describe('spec-fixed stage structure', () => {
     expect(validateStagesConfig(STAGES_CONFIG)).toBe(STAGES_CONFIG)
   })
 
-  it('defines Stage 1 exactly as B6 specifies', () => {
+  it('defines Stage 1 as a front-facing flick ladder', () => {
     const s = stageDefinition('stage1')
     expect(s.name).toBe('Static flick ladder')
-    expect(s.offsetsDeg).toEqual([10, 20, 35, 55, 80, 110])
+    // Every offset sits inside the forward spawn cone, so a target always
+    // appears in the central view (never at the screen edge or behind).
+    expect(s.offsetsDeg).toEqual([5, 10, 15, 20, 25, 30])
+    expect(Math.max(...s.offsetsDeg)).toBeLessThan(FRONT_FACING_OFFSET_LIMIT_DEG)
+    expect(FRONT_FACING_OFFSET_LIMIT_DEG).toBeLessThanOrEqual(32)
+    // The cone itself must sit well inside the 103° horizontal FOV.
+    expect(FRONT_FACING_OFFSET_LIMIT_DEG).toBeLessThan(H_FOV_DEG / 2)
     expect(s.trialsPerDirectionPerBucket).toBe(20)
     expect(s.distancePreset).toBe('mid')
     expect(s.targetScale).toBe(1)
@@ -67,7 +76,8 @@ describe('spec-fixed stage structure', () => {
     expect(s.offsetsDeg).toEqual([1, 2, 3, 4, 5, 6])
     expect(s.trialsPerDirectionPerBucket).toBe(20)
     expect(s.distancePreset).toBe('far')
-    expect(s.targetScale).toBe(0.75)
+    // Head-sized at scale 1 (the base half-extent is the head-hitbox radius).
+    expect(s.targetScale).toBe(1)
     expect(s.pitchJitterDeg).toBe(0.2)
   })
 
@@ -88,7 +98,8 @@ describe('spec-fixed stage structure', () => {
 
   it('defines one unscored warm-up block', () => {
     const w = warmupDefinition()
-    expect(w.offsetsDeg).toEqual([10, 20, 35, 55, 80, 110])
+    expect(w.offsetsDeg).toEqual([5, 10, 15, 20, 25, 30])
+    expect(Math.max(...w.offsetsDeg)).toBeLessThan(FRONT_FACING_OFFSET_LIMIT_DEG)
     expect(w.trialsPerDirectionPerBucket).toBe(1)
     expect(w.distancePreset).toBe('mid')
     expect(w.targetScale).toBe(1)
@@ -113,29 +124,32 @@ describe('trial and time planning (E7)', () => {
   })
 
   it('computes the target angular radius per stage', () => {
-    expect(stageTargetRadiusDeg('stage1')).toBeCloseTo(0.2291818957541004, 12)
-    expect(stageTargetRadiusDeg('stage2')).toBeCloseTo(0.10742946069324812, 12)
-    expect(warmupTargetRadiusDeg()).toBeCloseTo(0.2291818957541004, 12)
+    // Targets are 1.5x the 0.10 m head-hitbox radius (0.15 m): atan(R / d).
+    const deg = (rad: number): number => (rad * 180) / Math.PI
+    expect(stageTargetRadiusDeg('stage1')).toBeCloseTo(deg(Math.atan(0.15 / 25)), 12)
+    expect(stageTargetRadiusDeg('stage2')).toBeCloseTo(deg(Math.atan(0.15 / 40)), 12)
+    expect(warmupTargetRadiusDeg()).toBeCloseTo(deg(Math.atan(0.15 / 25)), 12)
+    // Still head-like: under three quarters of a degree across at mid range.
+    expect(2 * stageTargetRadiusDeg('stage1')).toBeLessThan(0.75)
   })
 
-  it('aims the spawn view at a standing bot head at each stage distance', () => {
-    // 1.55 m head centre, 1.65 m eye: the head sits slightly below the eye
-    // line, so the spawn pitch is a small NEGATIVE angle.
-    expect(stageSpawnPitchDeg(25, 1)).toBeCloseTo(-0.22918189575410038, 12)
-    // Stage 2 is farther and 0.75 scale, so its head hangs further below.
-    expect(stageSpawnPitchDeg(40, 0.75)).toBeCloseTo(
-      (Math.atan2(1.55 * 0.75 - 1.65, 40) * 180) / Math.PI,
-      12
-    )
-    // A target scale of 1 at a very short distance looks steeply down.
-    expect(stageSpawnPitchDeg(1, 1)).toBeLessThan(-1)
+  it('aims the spawn view at the head-height target centre at each stage distance', () => {
+    // The 1.55 m head centre vs the 1.65 m eye: just below the eye line, so the
+    // spawn pitch is a tiny NEGATIVE angle, atan2(head − eye, d).
+    const deg = (rad: number): number => (rad * 180) / Math.PI
+    expect(stageSpawnPitchDeg(25, 1)).toBeCloseTo(deg(Math.atan2(1.55 - 1.65, 25)), 12)
+    // Farther away the same centre sits at a shallower angle.
+    expect(stageSpawnPitchDeg(40, 0.75)).toBeCloseTo(deg(Math.atan2(1.55 - 1.65, 40)), 12)
+    // Even 1 m away the head is only a few degrees below the view.
+    expect(stageSpawnPitchDeg(1, 1)).toBeLessThan(0)
+    expect(stageSpawnPitchDeg(1, 1)).toBeGreaterThan(-10)
     // The spawn pitch always matches the configured stage geometry.
     expect(stageSpawnPitchDeg(stageDistanceM('stage1'), stageDefinition('stage1').targetScale)).toBeCloseTo(
       stageSpawnPitchDeg(25, 1),
       12
     )
     expect(stageSpawnPitchDeg(stageDistanceM('stage2'), stageDefinition('stage2').targetScale)).toBeCloseTo(
-      stageSpawnPitchDeg(40, 0.75),
+      stageSpawnPitchDeg(40, 1),
       12
     )
   })
@@ -151,17 +165,17 @@ describe('trial and time planning (E7)', () => {
   it('scales the target radius with the global hitbox scale factor', () => {
     // The shipped scale factor is 1, so the goldens above are unchanged; this
     // pins the relationship so a future scale change cannot silently leave the
-    // analysis radius describing a differently sized bot.
+    // analysis radius describing a differently sized target.
     const cfg = HITBOX_CONFIG as { scaleFactor: number }
     const original = cfg.scaleFactor
     try {
       cfg.scaleFactor = 2
       expect(stageTargetRadiusDeg('stage1')).toBeCloseTo(
-        (Math.atan(2 * HITBOX_CONFIG.bot.head.radiusM / 25) * 180) / Math.PI,
+        (Math.atan((2 * TARGET_BASE_HALF_EXTENT_M) / 25) * 180) / Math.PI,
         12
       )
       expect(warmupTargetRadiusDeg()).toBeCloseTo(
-        (Math.atan(2 * HITBOX_CONFIG.bot.head.radiusM / 25) * 180) / Math.PI,
+        (Math.atan((2 * TARGET_BASE_HALF_EXTENT_M) / 25) * 180) / Math.PI,
         12
       )
     } finally {
@@ -224,6 +238,7 @@ describe('configuration validation branches', () => {
   it('rejects invalid warm-up settings', () => {
     invalid((c) => (c.warmup.offsetsDeg = []))
     invalid((c) => (c.warmup.offsetsDeg = [180.5]))
+    invalid((c) => (c.warmup.offsetsDeg = [FRONT_FACING_OFFSET_LIMIT_DEG]))
     invalid((c) => (c.warmup.trialsPerDirectionPerBucket = 0))
     invalid((c) => (c.warmup.pitchJitterDeg = -1))
     invalid((c) => (c.warmup.distancePreset = 'nope' as never))
@@ -238,6 +253,7 @@ describe('configuration validation branches', () => {
     })
     invalid((c) => ((c.stages[0] as { offsetsDeg: number[] }).offsetsDeg = [0]))
     invalid((c) => ((c.stages[0] as { offsetsDeg: number[] }).offsetsDeg = [181]))
+    invalid((c) => ((c.stages[0] as { offsetsDeg: number[] }).offsetsDeg = [FRONT_FACING_OFFSET_LIMIT_DEG]))
     invalid((c) => ((c.stages[0] as { trialsPerDirectionPerBucket: number }).trialsPerDirectionPerBucket = 0))
     invalid((c) => ((c.stages[0] as { pitchJitterDeg: number }).pitchJitterDeg = -1))
     invalid((c) => ((c.stages[0] as { targetScale: number }).targetScale = 0))
