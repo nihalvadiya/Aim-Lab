@@ -1,5 +1,5 @@
 {
-  "_comment": "Stage 3 linear tracking (PART B 6) and its per-tracking metrics (PART B 7). Every number is an app STARTING DEFAULT per PART A.2 item 15, not a verified game fact: the spec fixes only 'constant-velocity strafes at 3 speeds, 3 distances; hold fire for fixed windows'. Speeds and distances are the three conditions per axis; windowSeconds is the fixed hold-fire window; windowsPerCondition gives each speed/distance cell two scored windows so its summary is not a single sample. Half-width bounds the strafe around the target's centre. Blocks are grouped by distance (three speeds x two windows = 6 windows = 72 s, inside the 90 s block cap); the unscored warm-up precedes them. Metric constants: on-target is the head radius; maxGapMs caps the weight of a sample gap so a stalled input stream cannot dominate a window; phase lag is searched up to 300 ms at 250 Hz; reversal overshoot is measured in the 200 ms after each target reversal; the tremor band is 8-12 Hz with a 300 ms filter warm-up.",
+  "_comment": "Stage 3 linear tracking (PART B 6) and its per-tracking metrics (PART B 7). Every number is an app STARTING DEFAULT per PART A.2 item 15, not a verified game fact: the spec fixes only 'constant-velocity strafes at 3 speeds, 3 distances; hold fire for fixed windows'. Speeds and distances are the three conditions per axis; windowSeconds is the fixed hold-fire window; windowsPerCondition gives each speed/distance cell two scored windows so its summary is not a single sample. Half-width bounds the strafe around the target's centre. Physics: the strafe cruises at constant speed but turns around physically — a 160 ms linear brake to rest and a 160 ms linear pull-away (motion strafe-stop, holdMs 0, accelMs 160), mirroring movement.json's approximate 160 ms counter-strafe tier — instead of the old triangle path, which reversed velocity instantly (infinite acceleration). The top speed is the verified 5.4 m/s rifle run speed (movement.json); the old 6 m/s was faster than a rifle-carrying player can move. Blocks are grouped by distance (three speeds x two windows = 6 windows = 72 s, inside the 90 s block cap); the unscored warm-up precedes them. Metric constants: on-target is the head radius; maxGapMs caps the weight of a sample gap so a stalled input stream cannot dominate a window; phase lag is searched up to 300 ms at 250 Hz; reversal overshoot is measured in the 200 ms after each target reversal; the tremor band is 8-12 Hz with a 300 ms filter warm-up.",
   "provenance": {
     "status": "starting-defaults",
     "verifiedAt": "2026-11-18",
@@ -9,12 +9,13 @@
   "stage": {
     "id": "stage3",
     "name": "Linear tracking",
-    "speedsMps": [2, 4, 6],
+    "speedsMps": [2, 4, 5.4],
     "distancesM": [10, 25, 40],
     "windowSeconds": 12,
     "windowsPerCondition": 2,
     "halfWidthM": 6,
     "targetScale": 1,
+    "motion": { "kind": "strafe-stop", "stopMs": 160, "holdMs": 0, "accelMs": 160 },
     "warmup": {
       "speedMps": 4,
       "distanceM": 25,

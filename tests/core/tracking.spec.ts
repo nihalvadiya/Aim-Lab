@@ -11,7 +11,12 @@ import { describe, expect, it } from 'vitest'
 import {
   computeTrackingMetrics,
   overlapMs,
+  smoothAccelerationMps2,
+  smoothOmegaRadPerSec,
+  smoothPositionM,
+  smoothVelocityMps,
   strafeStopPositionM,
+  strafeStopTiming,
   trackingPositionM,
   trackingReversalTimesMs,
   trackingTargetYawDeg,
@@ -145,17 +150,115 @@ describe('strafeStopPositionM (Stage 4)', () => {
   })
 })
 
+describe('strafe with a physical pull-away (accelMs)', () => {
+  const v = 5.4
+  const A = 6
+
+  it('accelMs 0 is exactly the legacy path', () => {
+    for (let t = 0; t <= 8000; t += 37) {
+      expect(strafeStopPositionM(t, 4, 6, 160, 500, 0)).toBe(strafeStopPositionM(t, 4, 6, 160, 500))
+    }
+  })
+
+  it('starts at rest, reaches the bounds exactly and never overshoots', () => {
+    const { traverseMs } = strafeStopTiming(v, A, 160, 0, 160)
+    expect(strafeStopPositionM(0, v, A, 160, 0, 160)).toBe(-A)
+    expect(strafeStopPositionM(traverseMs, v, A, 160, 0, 160)).toBeCloseTo(A, 9)
+    expect(strafeStopPositionM(2 * traverseMs, v, A, 160, 0, 160)).toBeCloseTo(-A, 9)
+    // Accel phase covers v·T/2.
+    expect(strafeStopPositionM(160, v, A, 160, 0, 160)).toBeCloseTo(-A + (v * 160) / 2000, 12)
+    for (let t = 0; t <= 4 * traverseMs; t += 3) {
+      expect(Math.abs(strafeStopPositionM(t, v, A, 160, 0, 160))).toBeLessThanOrEqual(A + 1e-9)
+    }
+  })
+
+  it('has continuous velocity everywhere (no infinite-acceleration step)', () => {
+    // Finite-difference velocity; a step in velocity would show as a jump far
+    // larger than the bounded change a 160 ms linear ramp allows per 1 ms.
+    const dt = 0.5
+    const maxDeltaV = (v / 160) * 2 * dt + 1e-6 // accel bound per step, m/s
+    let prevV = 0
+    for (let t = dt; t <= 6000; t += dt) {
+      const vel = ((strafeStopPositionM(t, v, A, 160, 0, 160) - strafeStopPositionM(t - dt, v, A, 160, 0, 160)) / dt) * 1000
+      expect(Math.abs(vel)).toBeLessThanOrEqual(v + 1e-6)
+      if (t > dt) expect(Math.abs(vel - prevV)).toBeLessThanOrEqual(maxDeltaV)
+      prevV = vel
+    }
+  })
+
+  it('places reversals at the end of each traverse', () => {
+    const condition = { speedMps: v, distanceM: 10, motion: { kind: 'strafe-stop' as const, stopMs: 160, holdMs: 0, accelMs: 160 } }
+    const { traverseMs } = strafeStopTiming(v, A, 160, 0, 160)
+    const times = trackingReversalTimesMs(3 * traverseMs + 1, condition, A)
+    expect(times).toHaveLength(3)
+    expect(times[0]).toBeCloseTo(traverseMs, 9)
+    expect(trackingPositionM(traverseMs, v, A, condition.motion)).toBeCloseTo(A, 9)
+  })
+
+  it('rejects a negative pull-away and one that leaves no cruise', () => {
+    expect(() => strafeStopTiming(v, A, 160, 0, -1)).toThrow(/accelMs/)
+    // Brake alone fits (0.43 m < 0.5 m) but brake + pull-away exceed 2·A.
+    expect(() => strafeStopTiming(1, 0.5, 860, 0, 1200)).toThrow(/too long/)
+  })
+})
+
 describe('trackingPositionM', () => {
   const motion: TrackingMotion = { kind: 'strafe-stop', stopMs: 160, holdMs: 500 }
 
   it('selects the linear path by default and the strafe-stop path when configured', () => {
     expect(trackingPositionM(6000, 2, 6)).toBe(triangularPositionM(6000, 2, 6))
     expect(trackingPositionM(3000, 4, 6, motion)).toBe(strafeStopPositionM(3000, 4, 6, 160, 500))
+    expect(trackingPositionM(1234, 2, 6, { kind: 'smooth' })).toBe(smoothPositionM(1234, 2, 6))
   })
 
   it('rejects an unknown motion kind', () => {
     const bad = { kind: 'bogus' } as unknown as TrackingMotion
     expect(() => trackingPositionM(0, 4, 6, bad)).toThrow(/unknown tracking motion/)
+  })
+})
+
+describe('smooth strafe physics', () => {
+  it('starts at the centre and reaches exactly ±halfWidth at the sine peaks', () => {
+    expect(smoothPositionM(0, 2, 6)).toBe(0)
+    // ω = 2/6 rad/s; the first peak is at (π/2)/ω = 4.712 s.
+    expect(smoothPositionM(4712.389, 2, 6)).toBeCloseTo(6, 6)
+    expect(smoothPositionM(14137.167, 2, 6)).toBeCloseTo(-6, 6)
+  })
+
+  it('has an analytic velocity whose peak equals the requested speed', () => {
+    const omega = smoothOmegaRadPerSec(2, 6)
+    expect(smoothVelocityMps(0, 2, 6)).toBeCloseTo(2, 12)
+    expect(smoothVelocityMps((Math.PI / omega) * 1000, 2, 6)).toBeCloseTo(-2, 12)
+    // Numeric derivative of position matches the analytic velocity.
+    const t = 1234
+    const dt = 0.5
+    const numeric = (smoothPositionM(t + dt, 2, 6) - smoothPositionM(t - dt, 2, 6)) / (2 * (dt / 1000))
+    expect(numeric).toBeCloseTo(smoothVelocityMps(t, 2, 6), 4)
+  })
+
+  it('has a bounded, continuous acceleration (no reversal spike)', () => {
+    const peak = (2 * 2) / 6
+    expect(Math.abs(smoothAccelerationMps2(4712.389, 2, 6))).toBeCloseTo(peak, 6)
+    expect(Math.abs(smoothAccelerationMps2(0, 2, 6))).toBeLessThan(1e-12)
+    // The triangle path changes velocity instantly at its reversals; the
+    // smooth path's acceleration is finite at the same instant.
+    expect(Math.abs(smoothAccelerationMps2(3000, 2, 6))).toBeLessThanOrEqual(peak + 1e-12)
+  })
+
+  it('reverses at the sine peaks and reports them before the duration', () => {
+    const condition: TrackingCondition = { speedMps: 2, distanceM: 10, motion: { kind: 'smooth' } }
+    const times = trackingReversalTimesMs(20000, condition, 6)
+    expect(times).toHaveLength(2)
+    expect(times[0]).toBeCloseTo(4712.389, 3)
+    expect(times[1]).toBeCloseTo(14137.167, 3)
+  })
+
+  it('rejects non-positive inputs', () => {
+    expect(() => smoothPositionM(-1, 2, 6)).toThrow(/elapsedMs/)
+    expect(() => smoothPositionM(0, 0, 6)).toThrow(/speedMps/)
+    expect(() => smoothPositionM(0, 2, 0)).toThrow(/halfWidthM/)
+    expect(() => smoothVelocityMps(-1, 2, 6)).toThrow(/elapsedMs/)
+    expect(() => smoothAccelerationMps2(-1, 2, 6)).toThrow(/elapsedMs/)
   })
 })
 

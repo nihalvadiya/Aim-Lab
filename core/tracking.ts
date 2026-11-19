@@ -43,11 +43,27 @@ import { angularDistanceDeg } from './flick'
 export interface StrafeStopSettings {
   readonly stopMs: number
   readonly holdMs: number
+  /**
+   * Linear pull-away from rest to full speed after each hold (ms). Omitted or
+   * 0 keeps the legacy instant departure. A positive value removes the last
+   * infinite-acceleration step from the path: velocity is then continuous
+   * everywhere (rest → accelerate → cruise → brake → rest), which is how a
+   * real counter-strafing player moves.
+   */
+  readonly accelMs?: number
 }
 
 export type TrackingMotion =
   | { readonly kind: 'linear' }
   | ({ readonly kind: 'strafe-stop' } & StrafeStopSettings)
+  /**
+   * Smooth sinusoidal strafe: x(t) = A sin(ωt), with ω chosen so the peak
+   * lateral speed equals `speedMps`. Unlike the triangle path, position,
+   * velocity and acceleration are continuous everywhere — there is no
+   * instantaneous reversal, so the target's motion is physically realisable
+   * and a player is never asked to track an infinite acceleration spike.
+   */
+  | { readonly kind: 'smooth' }
 
 export interface TrackingCondition {
   readonly speedMps: number
@@ -161,6 +177,38 @@ export function triangularPositionM(elapsedMs: number, speedMps: number, halfWid
   return u <= 2 * halfWidthM ? -halfWidthM + u : 3 * halfWidthM - u
 }
 
+/** Angular frequency (rad/s) of the smooth strafe with a given peak speed. */
+export function smoothOmegaRadPerSec(speedMps: number, halfWidthM: number): number {
+  assertPositive(speedMps, 'speedMps')
+  assertPositive(halfWidthM, 'halfWidthM')
+  return speedMps / halfWidthM
+}
+
+/**
+ * Smooth strafe position (m): x(t) = A sin(ωt), starting at the centre and
+ * moving right. `speedMps` is the PEAK lateral speed; the peak acceleration is
+ * speed² / A, so a wider strafe at the same peak speed is gentler. C∞, with no
+ * reversal discontinuity — the physically correct path for tracking.
+ */
+export function smoothPositionM(elapsedMs: number, speedMps: number, halfWidthM: number): number {
+  assertNonNegative(elapsedMs, 'elapsedMs')
+  return halfWidthM * Math.sin(smoothOmegaRadPerSec(speedMps, halfWidthM) * (elapsedMs / 1000))
+}
+
+/** Analytic lateral velocity (m/s) of the smooth strafe at `elapsedMs`. */
+export function smoothVelocityMps(elapsedMs: number, speedMps: number, halfWidthM: number): number {
+  assertNonNegative(elapsedMs, 'elapsedMs')
+  const omega = smoothOmegaRadPerSec(speedMps, halfWidthM)
+  return speedMps * Math.cos(omega * (elapsedMs / 1000))
+}
+
+/** Analytic lateral acceleration (m/s²) of the smooth strafe at `elapsedMs`. */
+export function smoothAccelerationMps2(elapsedMs: number, speedMps: number, halfWidthM: number): number {
+  assertNonNegative(elapsedMs, 'elapsedMs')
+  const omega = smoothOmegaRadPerSec(speedMps, halfWidthM)
+  return -speedMps * omega * Math.sin(omega * (elapsedMs / 1000))
+}
+
 /**
  * Stage 4 strafe-stop position (m): start at -halfWidth, run to the far bound,
  * decelerate linearly to rest over exactly `stopMs` (a counter-strafe), hold
@@ -168,30 +216,49 @@ export function triangularPositionM(elapsedMs: number, speedMps: number, halfWid
  * overshoots its strafe limits. The deceleration distance must leave a
  * positive run phase.
  */
+export function strafeStopTiming(
+  speedMps: number,
+  halfWidthM: number,
+  stopMs: number,
+  holdMs: number,
+  accelMs = 0
+): { readonly runMs: number; readonly traverseMs: number } {
+  assertPositive(speedMps, 'speedMps')
+  assertPositive(halfWidthM, 'halfWidthM')
+  assertPositive(stopMs, 'stopMs')
+  assertNonNegative(holdMs, 'holdMs')
+  assertNonNegative(accelMs, 'accelMs')
+  const decelM = (speedMps * stopMs) / 2000
+  const accelM = (speedMps * accelMs) / 2000
+  if (decelM + accelM >= 2 * halfWidthM || decelM >= halfWidthM) {
+    throw new RangeError('stopMs is too long to reach the strafe bound')
+  }
+  const runMs = ((2 * halfWidthM - decelM - accelM) / speedMps) * 1000
+  return { runMs, traverseMs: accelMs + runMs + stopMs + holdMs }
+}
+
 export function strafeStopPositionM(
   elapsedMs: number,
   speedMps: number,
   halfWidthM: number,
   stopMs: number,
-  holdMs: number
+  holdMs: number,
+  accelMs = 0
 ): number {
   assertNonNegative(elapsedMs, 'elapsedMs')
-  assertPositive(speedMps, 'speedMps')
-  assertPositive(halfWidthM, 'halfWidthM')
-  assertPositive(stopMs, 'stopMs')
-  assertNonNegative(holdMs, 'holdMs')
-  const decelM = (speedMps * stopMs) / 2000
-  if (decelM >= halfWidthM) throw new RangeError('stopMs is too long to reach the strafe bound')
-  const runMs = ((2 * halfWidthM - decelM) / speedMps) * 1000
-  const traverseMs = runMs + stopMs + holdMs
+  const { runMs, traverseMs } = strafeStopTiming(speedMps, halfWidthM, stopMs, holdMs, accelMs)
   const cycleMs = 2 * traverseMs
   const u = elapsedMs % cycleMs
   const dir = u < traverseMs ? 1 : -1
   const startM = dir === 1 ? -halfWidthM : halfWidthM
-  const runEndM = startM + (dir * speedMps * runMs) / 1000
   const localMs = dir === 1 ? u : u - traverseMs
-  if (localMs <= runMs) return startM + (dir * speedMps * localMs) / 1000
-  const stopLocalMs = localMs - runMs
+  // Pull-away: x = v·t²/(2·T) covers v·T/2 over the accel phase.
+  if (accelMs > 0 && localMs <= accelMs) return startM + (dir * speedMps * localMs * localMs) / (2000 * accelMs)
+  const accelM = (speedMps * accelMs) / 2000
+  const cruiseLocalMs = localMs - accelMs
+  if (cruiseLocalMs <= runMs) return startM + dir * (accelM + (speedMps * cruiseLocalMs) / 1000)
+  const runEndM = startM + dir * (accelM + (speedMps * runMs) / 1000)
+  const stopLocalMs = cruiseLocalMs - runMs
   if (stopLocalMs <= stopMs) {
     const f = stopLocalMs / stopMs
     return runEndM + dir * ((speedMps * stopMs) / 1000) * (f - 0.5 * f * f)
@@ -209,8 +276,10 @@ export function trackingPositionM(
   switch (motion.kind) {
     case 'linear':
       return triangularPositionM(elapsedMs, speedMps, halfWidthM)
+    case 'smooth':
+      return smoothPositionM(elapsedMs, speedMps, halfWidthM)
     case 'strafe-stop':
-      return strafeStopPositionM(elapsedMs, speedMps, halfWidthM, motion.stopMs, motion.holdMs)
+      return strafeStopPositionM(elapsedMs, speedMps, halfWidthM, motion.stopMs, motion.holdMs, motion.accelMs ?? 0)
     default:
       throw new RangeError(`unknown tracking motion "${String((motion as { kind?: unknown }).kind)}"`)
   }
@@ -247,12 +316,19 @@ export function trackingReversalTimesMs(
   let periodMs: number
   if (motion.kind === 'linear') {
     periodMs = ((2 * halfWidthM) / condition.speedMps) * 1000
+  } else if (motion.kind === 'smooth') {
+    // Reversals happen at the sine peaks: t = (π/2 + kπ)/ω.
+    const omega = smoothOmegaRadPerSec(condition.speedMps, halfWidthM)
+    const times: number[] = []
+    for (let k = 0; ; k++) {
+      const t = ((Math.PI / 2 + k * Math.PI) / omega) * 1000
+      if (t >= durationMs) break
+      times.push(t)
+    }
+    return times
   } else if (motion.kind === 'strafe-stop') {
-    // Validate and derive the exact traverse duration from the path helper.
-    strafeStopPositionM(0, condition.speedMps, halfWidthM, motion.stopMs, motion.holdMs)
-    const decelM = (condition.speedMps * motion.stopMs) / 2000
-    const runMs = ((2 * halfWidthM - decelM) / condition.speedMps) * 1000
-    periodMs = runMs + motion.stopMs + motion.holdMs
+    // The traverse duration comes from the same timing helper the path uses.
+    periodMs = strafeStopTiming(condition.speedMps, halfWidthM, motion.stopMs, motion.holdMs, motion.accelMs ?? 0).traverseMs
   } else {
     throw new RangeError('unknown tracking motion')
   }
