@@ -1,0 +1,55 @@
+{
+  "id": "nightshade",
+  "name": "Nightshade",
+  "weapon": "Spectre",
+  "palette": [
+    "#1c1226",
+    "#0c0712",
+    "#b04cff",
+    "#08050c"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#1c1226",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#0c0712",
+      "metalness": 1,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#08050c",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#0c0712",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#b04cff",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#8a2be2"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "animations": [
+    {
+      "slot": "accent",
+      "parameter": "emissive",
+      "periodSeconds": 4,
+      "amplitude": 0.6
+    }
+  ]
+}

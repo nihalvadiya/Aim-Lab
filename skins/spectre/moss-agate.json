@@ -1,0 +1,47 @@
+{
+  "id": "moss-agate",
+  "name": "Moss Agate",
+  "weapon": "Spectre",
+  "palette": [
+    "#5a7a4a",
+    "#34472a",
+    "#d6efc0",
+    "#1e2b18"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#5a7a4a",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#34472a",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#1e2b18",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#34472a",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#d6efc0",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

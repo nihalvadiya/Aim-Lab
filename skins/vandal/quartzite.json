@@ -1,0 +1,47 @@
+{
+  "id": "quartzite",
+  "name": "Quartzite",
+  "weapon": "Vandal",
+  "palette": [
+    "#6d4c7d",
+    "#3c2848",
+    "#e6c9ff",
+    "#241830"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#6d4c7d",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#3c2848",
+      "metalness": 1,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#241830",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#3c2848",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#e6c9ff",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

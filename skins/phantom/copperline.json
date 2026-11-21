@@ -1,0 +1,47 @@
+{
+  "id": "copperline",
+  "name": "Copperline",
+  "weapon": "Phantom",
+  "palette": [
+    "#3a2a22",
+    "#b87333",
+    "#e0a066",
+    "#1e1612"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#3a2a22",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#b87333",
+      "metalness": 1,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#1e1612",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#b87333",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#e0a066",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

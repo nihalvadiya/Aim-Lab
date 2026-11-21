@@ -1,0 +1,47 @@
+{
+  "id": "ashfall",
+  "name": "Ashfall",
+  "weapon": "Phantom",
+  "palette": [
+    "#8d8f94",
+    "#55585e",
+    "#d9d9d9",
+    "#2b2c2f"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#8d8f94",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#55585e",
+      "metalness": 0.3,
+      "roughness": 0.75,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#2b2c2f",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#55585e",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#d9d9d9",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

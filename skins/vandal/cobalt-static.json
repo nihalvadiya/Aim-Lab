@@ -1,0 +1,55 @@
+{
+  "id": "cobalt-static",
+  "name": "Cobalt Static",
+  "weapon": "Vandal",
+  "palette": [
+    "#2f8ae6",
+    "#0d1622",
+    "#9fd9ff",
+    "#070a0f"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#2f8ae6",
+      "metalness": 0.18,
+      "roughness": 0.34,
+      "emissive": "#0a2744"
+    },
+    "barrel": {
+      "albedo": "#10161f",
+      "metalness": 0.55,
+      "roughness": 0.28,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#0a0d12",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#1d5cae",
+      "metalness": 0.2,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#9fd9ff",
+      "metalness": 0.25,
+      "roughness": 0.35,
+      "emissive": "#2f9bff"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "animations": [
+    {
+      "slot": "accent",
+      "parameter": "emissive",
+      "periodSeconds": 2,
+      "amplitude": 0.5
+    }
+  ]
+}

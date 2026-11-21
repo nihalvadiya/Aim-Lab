@@ -1,0 +1,47 @@
+{
+  "id": "larkspur",
+  "name": "Larkspur",
+  "weapon": "Vandal",
+  "palette": [
+    "#4b5fb3",
+    "#28336b",
+    "#d4dcff",
+    "#171d40"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#4b5fb3",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#28336b",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#171d40",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#28336b",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#d4dcff",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "paper-crane",
+  "name": "Paper Crane",
+  "weapon": "Spectre",
+  "palette": [
+    "#f0eee6",
+    "#bdb9ac",
+    "#d23f3f",
+    "#55524a"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#f0eee6",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#bdb9ac",
+      "metalness": 0.3,
+      "roughness": 0.75,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#55524a",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#bdb9ac",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#d23f3f",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

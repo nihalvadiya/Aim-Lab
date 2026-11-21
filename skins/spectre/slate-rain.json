@@ -1,0 +1,47 @@
+{
+  "id": "slate-rain",
+  "name": "Slate Rain",
+  "weapon": "Spectre",
+  "palette": [
+    "#4a5560",
+    "#2a3037",
+    "#9fb6c8",
+    "#181c20"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#4a5560",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#2a3037",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#181c20",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#2a3037",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#9fb6c8",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

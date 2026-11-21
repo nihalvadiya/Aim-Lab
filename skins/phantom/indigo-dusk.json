@@ -1,0 +1,55 @@
+{
+  "id": "indigo-dusk",
+  "name": "Indigo Dusk",
+  "weapon": "Phantom",
+  "palette": [
+    "#2a2260",
+    "#151236",
+    "#9a8cff",
+    "#0d0b24"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#2a2260",
+      "metalness": 0.2,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#151236",
+      "metalness": 0.4,
+      "roughness": 0.1,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#0d0b24",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#151236",
+      "metalness": 0.2,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#9a8cff",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#4a3fd0"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "animations": [
+    {
+      "slot": "accent",
+      "parameter": "emissive",
+      "periodSeconds": 3,
+      "amplitude": 0.6
+    }
+  ]
+}

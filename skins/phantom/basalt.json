@@ -1,0 +1,47 @@
+{
+  "id": "basalt",
+  "name": "Basalt",
+  "weapon": "Phantom",
+  "palette": [
+    "#2b2f36",
+    "#1a1d22",
+    "#8a96a8",
+    "#14161a"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#2b2f36",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#1a1d22",
+      "metalness": 0.3,
+      "roughness": 0.75,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#14161a",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#1a1d22",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#8a96a8",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

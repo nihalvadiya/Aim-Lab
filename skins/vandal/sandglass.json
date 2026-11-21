@@ -1,0 +1,47 @@
+{
+  "id": "sandglass",
+  "name": "Sandglass",
+  "weapon": "Vandal",
+  "palette": [
+    "#c8a96a",
+    "#6b5a35",
+    "#fff0c4",
+    "#3a2f1c"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#c8a96a",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#6b5a35",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#3a2f1c",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#6b5a35",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#fff0c4",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

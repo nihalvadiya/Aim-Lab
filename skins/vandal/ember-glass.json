@@ -1,0 +1,71 @@
+{
+  "id": "ember-glass",
+  "name": "Ember Glass",
+  "weapon": "Vandal",
+  "palette": [
+    "#2a1512",
+    "#120807",
+    "#ff7a2a",
+    "#0b0504"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#2a1512",
+      "metalness": 0.2,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#120807",
+      "metalness": 0.4,
+      "roughness": 0.1,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#0b0504",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#120807",
+      "metalness": 0.2,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#ff7a2a",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#ff5a10"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "animations": [
+    {
+      "slot": "accent",
+      "parameter": "emissive",
+      "periodSeconds": 2.5,
+      "amplitude": 0.7
+    }
+  ],
+  "extraParts": [
+    {
+      "shape": "box",
+      "slot": "accent",
+      "size": [
+        0.01,
+        0.02,
+        0.12
+      ],
+      "position": [
+        0,
+        0.075,
+        -0.15
+      ]
+    }
+  ]
+}
