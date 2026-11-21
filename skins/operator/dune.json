@@ -1,0 +1,47 @@
+{
+  "id": "dune",
+  "name": "Dune",
+  "weapon": "Operator",
+  "palette": [
+    "#b89a6a",
+    "#6e5a38",
+    "#f6e0b0",
+    "#3a2f1e"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#b89a6a",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#6e5a38",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#3a2f1e",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#6e5a38",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#f6e0b0",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "deep-current",
+  "name": "Deep Current",
+  "weapon": "Operator",
+  "palette": [
+    "#0f4c5c",
+    "#072a33",
+    "#3de0d0",
+    "#041a20"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#0f4c5c",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#072a33",
+      "metalness": 1,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#041a20",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#072a33",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#3de0d0",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#20c9b8"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "animations": [
+    {
+      "slot": "accent",
+      "parameter": "emissive",
+      "periodSeconds": 3.5,
+      "amplitude": 0.6
+    }
+  ]
+}

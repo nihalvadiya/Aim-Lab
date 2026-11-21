@@ -1,0 +1,47 @@
+{
+  "id": "orchid",
+  "name": "Orchid",
+  "weapon": "Operator",
+  "palette": [
+    "#8a4fa0",
+    "#4a2a58",
+    "#f0c4ff",
+    "#2c1a36"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#8a4fa0",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#4a2a58",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#2c1a36",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#4a2a58",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#f0c4ff",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

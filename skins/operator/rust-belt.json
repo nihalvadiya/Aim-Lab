@@ -1,0 +1,63 @@
+{
+  "id": "rust-belt",
+  "name": "Rust Belt",
+  "weapon": "Operator",
+  "palette": [
+    "#7a3f22",
+    "#3d2010",
+    "#e08a4a",
+    "#24120a"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#7a3f22",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#3d2010",
+      "metalness": 0.3,
+      "roughness": 0.75,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#24120a",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#3d2010",
+      "metalness": 0.1,
+      "roughness": 0.85,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#e08a4a",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "extraParts": [
+    {
+      "shape": "box",
+      "slot": "accent",
+      "size": [
+        0.01,
+        0.02,
+        0.12
+      ],
+      "position": [
+        0,
+        0.075,
+        -0.15
+      ]
+    }
+  ]
+}

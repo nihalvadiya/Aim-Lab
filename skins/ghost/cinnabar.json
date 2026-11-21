@@ -1,0 +1,55 @@
+{
+  "id": "cinnabar",
+  "name": "Cinnabar",
+  "weapon": "Ghost",
+  "palette": [
+    "#a8322a",
+    "#5a1612",
+    "#ffb09a",
+    "#340c09"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#a8322a",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#5a1612",
+      "metalness": 0.65,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#340c09",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#5a1612",
+      "metalness": 0.45,
+      "roughness": 0.5,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#ffb09a",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#ff3a2a"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  },
+  "animations": [
+    {
+      "slot": "accent",
+      "parameter": "emissive",
+      "periodSeconds": 3,
+      "amplitude": 0.5
+    }
+  ]
+}

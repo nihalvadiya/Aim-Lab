@@ -1,0 +1,47 @@
+{
+  "id": "plum-wine",
+  "name": "Plum Wine",
+  "weapon": "Ghost",
+  "palette": [
+    "#5e1f3f",
+    "#33102a",
+    "#ff8fc0",
+    "#200a1a"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#5e1f3f",
+      "metalness": 0.2,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#33102a",
+      "metalness": 0.4,
+      "roughness": 0.1,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#200a1a",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#33102a",
+      "metalness": 0.2,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#ff8fc0",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}

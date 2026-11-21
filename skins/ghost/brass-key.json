@@ -1,0 +1,47 @@
+{
+  "id": "brass-key",
+  "name": "Brass Key",
+  "weapon": "Ghost",
+  "palette": [
+    "#b08d3c",
+    "#6a5420",
+    "#ffe6a0",
+    "#3a2d10"
+  ],
+  "materials": {
+    "body": {
+      "albedo": "#b08d3c",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "barrel": {
+      "albedo": "#6a5420",
+      "metalness": 1,
+      "roughness": 0.2,
+      "emissive": "#000000"
+    },
+    "grip": {
+      "albedo": "#3a2d10",
+      "metalness": 0.05,
+      "roughness": 0.9,
+      "emissive": "#000000"
+    },
+    "magazine": {
+      "albedo": "#6a5420",
+      "metalness": 0.85,
+      "roughness": 0.3,
+      "emissive": "#000000"
+    },
+    "accent": {
+      "albedo": "#ffe6a0",
+      "metalness": 0.3,
+      "roughness": 0.4,
+      "emissive": "#000000"
+    }
+  },
+  "provenance": {
+    "origin": "original",
+    "createdAt": "2026-11-19"
+  }
+}
