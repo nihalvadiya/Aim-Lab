@@ -1,20 +1,21 @@
 /**
- * PART B 15 + §7 tests: the shot classifier — analytic ray-vs-hitbox
- * resolution at the click event, part priority (head over body), boundary
- * cases near the head's edge, signed endpoint errors in degrees and head
- * radii, and the hit/headshot/bodyshot/miss flags.
+ * PART B 15 + §7 tests: the shot classifier — analytic ray-vs-primitive
+ * resolution at the click event, precision-core priority, boundary cases,
+ * signed endpoint errors in degrees and target radii, and the
+ * hit/headshot/bodyshot/miss flags for both target shapes.
  */
 import { describe, expect, it } from 'vitest'
-import { HITBOX_CONFIG } from '../../core/hitboxes'
+import { EYE_HEIGHT_M } from '../../core/hitboxes'
+import { TARGET_CORE_FRACTION, targetHalfExtentM, type TargetShape } from '../../core/targets'
+import { placeMountedTarget } from '../../core/placement'
 import { lookDirection, type ShotEvent } from '../../src/rt/hit'
-import { classifyShot, classifyShotAt, createShotResult } from '../../src/sim/target'
+import { classifyShot, classifyShotAt, createShotResult, type ShotTarget } from '../../src/sim/target'
 
 const DIST = 25
-const HEAD_Y = HITBOX_CONFIG.bot.head.centerYM // 1.55
-const HEAD_R = HITBOX_CONFIG.bot.head.radiusM * HITBOX_CONFIG.scaleFactor // 0.10
-const UB_TOP = HITBOX_CONFIG.bot.upperBody.yMaxM
-const UB_BOTTOM = HITBOX_CONFIG.bot.upperBody.yMinM
-const LEGS_MID = (HITBOX_CONFIG.bot.legs.yMinM + HITBOX_CONFIG.bot.legs.yMaxM) / 2
+const R = targetHalfExtentM(1)
+const CORE_R = R * TARGET_CORE_FRACTION
+/** Free-play centre height relative to the eye (the target rests on the floor). */
+const CENTER_Y = R - EYE_HEIGHT_M
 
 function shotAt(yawDeg: number, pitchDeg: number): ShotEvent {
   const shot: ShotEvent = { t: 0, yawDeg, pitchDeg, dirX: 0, dirY: 0, dirZ: 0 }
@@ -26,168 +27,84 @@ function pitchForHeight(yM: number, distM = DIST): number {
   return (Math.atan2(yM, distM) * 180) / Math.PI
 }
 
-describe('classifyShot', () => {
-  it('reports a headshot when aimed at the head centre', () => {
+/** Explicit target with its centre at eye level, for clean boundary maths. */
+function eyeLevelTarget(shape: TargetShape, halfExtentM = R, distM = DIST): ShotTarget {
+  return { shape, centerXM: 0, centerYM: 0, centerZM: -distM, halfExtentM }
+}
+
+describe('classifyShot (free-play wrapper)', () => {
+  it('reports a precision hit when aimed at the centre', () => {
     const r = createShotResult()
-    classifyShot(shotAt(0, pitchForHeight(HEAD_Y)), 0, DIST, r)
+    classifyShot(shotAt(0, pitchForHeight(CENTER_Y)), 0, DIST, r)
     expect(r.hit).toBe(true)
-    expect(r.part).toBe('head')
+    expect(r.part).toBe('core')
     expect(r.headshot).toBe(true)
     expect(r.bodyshot).toBe(false)
-    // Errors are ~0 at dead centre.
     expect(Math.abs(r.errorDegX)).toBeLessThan(1e-9)
     expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
     expect(Math.abs(r.errorHeadRadiiX)).toBeLessThan(1e-9)
     expect(Math.abs(r.errorHeadRadiiY)).toBeLessThan(1e-9)
   })
 
-  it('reports bodyshots on the upper body and legs', () => {
+  it('reports a body hit in the outer shell', () => {
     const r = createShotResult()
-    classifyShot(shotAt(0, pitchForHeight((UB_TOP + UB_BOTTOM) / 2)), 0, DIST, r)
-    expect(r.part).toBe('upperBody')
-    expect(r.headshot).toBe(false)
-    expect(r.bodyshot).toBe(true)
+    const yaw = (Math.asin((0.8 * R) / DIST) * 180) / Math.PI
+    classifyShot(shotAt(yaw, pitchForHeight(CENTER_Y)), 0, DIST, r)
     expect(r.hit).toBe(true)
-
-    classifyShot(shotAt(0, pitchForHeight(LEGS_MID)), 0, DIST, r)
-    expect(r.part).toBe('legs')
+    expect(r.part).toBe('body')
     expect(r.headshot).toBe(false)
     expect(r.bodyshot).toBe(true)
   })
 
   it('reports a miss when aimed away', () => {
     const r = createShotResult()
-    classifyShot(shotAt(45, pitchForHeight(HEAD_Y)), 0, DIST, r)
+    classifyShot(shotAt(45, pitchForHeight(CENTER_Y)), 0, DIST, r)
     expect(r.hit).toBe(false)
     expect(r.part).toBeNull()
     expect(r.headshot).toBe(false)
     expect(r.bodyshot).toBe(false)
   })
 
-  it('reports a headshot for rays inside the head sphere within the body’s horizontal footprint', () => {
-    const r = createShotResult()
-    // The ray passes through (0.05, 1.47, -25): |x| is inside the upper
-    // body's half-width (0.225) and the point is 0.094 m from the head
-    // centre — inside the head sphere, which is checked first.
-    const yaw = (Math.atan2(0.05, DIST) * 180) / Math.PI
-    classifyShot(shotAt(yaw, pitchForHeight(1.47)), 0, DIST, r)
-    expect(r.part).toBe('head')
-    expect(r.headshot).toBe(true)
-    expect(r.bodyshot).toBe(false)
-  })
-
-  it('resolves the head boundary: just inside hits, just outside misses', () => {
-    const r = createShotResult()
-    // Exact tangent-yaw for a ray pitched at the head centre: solving
-    // distance² = r² for δ gives
-    // cos δ = (slant·√(slant² − r²) − h²) / D².
-    const slant2 = DIST * DIST + HEAD_Y * HEAD_Y
-    const slant = Math.sqrt(slant2)
-    const cosDelta =
-      (slant * Math.sqrt(slant2 - HEAD_R * HEAD_R) - HEAD_Y * HEAD_Y) / (DIST * DIST)
-    const tangentDeg = (Math.acos(cosDelta) * 180) / Math.PI
-    const pitch = pitchForHeight(HEAD_Y)
-    // Marginally inside the tangent angle (error scales ~linearly: 1e-4
-    // relative margin is ≫ float noise and ≪ the head's 0.1 m radius).
-    classifyShot(shotAt(tangentDeg * (1 - 1e-4), pitch), 0, DIST, r)
-    expect(r.hit).toBe(true)
-    expect(r.part).toBe('head')
-    // Marginally outside.
-    classifyShot(shotAt(tangentDeg * (1 + 1e-4), pitch), 0, DIST, r)
-    expect(r.hit).toBe(false)
-  })
-
-  it('scales endpoint error in head radii (±1 = edge of head)', () => {
-    const r = createShotResult()
-    // Aim 1° right of the head centre: errorDegX ≈ 1, radii = tan(1°)·slant / r.
-    const pitch = pitchForHeight(HEAD_Y)
-    classifyShot(shotAt(1, pitch), 0, DIST, r)
-    expect(r.errorDegX).toBeCloseTo(1, 6)
-    const slant = Math.sqrt(DIST * DIST + HEAD_Y * HEAD_Y)
-    expect(r.errorHeadRadiiX).toBeCloseTo((Math.tan((Math.PI / 180) * 1) * slant) / HEAD_R, 6)
-    // Vertical: aim one head-radius above centre.
-    const radiusPitch = pitchForHeight(HEAD_Y + HEAD_R)
-    classifyShot(shotAt(0, radiusPitch), 0, DIST, r)
-    expect(r.errorDegY).toBeGreaterThan(0)
-    expect(r.errorHeadRadiiY).toBeGreaterThan(0.99)
-    expect(r.errorHeadRadiiY).toBeLessThan(1.01)
-  })
-
-  it('signs errors: positive = right of / above centre', () => {
-    const r = createShotResult()
-    const pitch = pitchForHeight(HEAD_Y)
-    classifyShot(shotAt(2, pitch), 0, DIST, r)
-    expect(r.errorDegX).toBeGreaterThan(0)
-    classifyShot(shotAt(-2, pitch), 0, DIST, r)
-    expect(r.errorDegX).toBeLessThan(0)
-    classifyShot(shotAt(0, pitch + 1), 0, DIST, r)
-    expect(r.errorDegY).toBeGreaterThan(0)
-    classifyShot(shotAt(0, pitch - 1), 0, DIST, r)
-    expect(r.errorDegY).toBeLessThan(0)
-  })
-
-  it('accounts for the bot’s lateral offset', () => {
+  it('accounts for the target lateral offset', () => {
     const r = createShotResult()
     const botX = 3
     const yaw = (Math.atan2(botX, DIST) * 180) / Math.PI
-    classifyShot(shotAt(yaw, pitchForHeight(HEAD_Y)), botX, DIST, r)
+    classifyShot(shotAt(yaw, pitchForHeight(CENTER_Y)), botX, DIST, r)
     expect(r.hit).toBe(true)
-    expect(r.part).toBe('head')
+    expect(r.part).toBe('core')
     expect(Math.abs(r.errorDegX)).toBeLessThan(1e-9)
-    expect(Math.abs(r.errorHeadRadiiX)).toBeLessThan(1e-9)
-    // Aiming straight ahead while the bot is offset is a clean miss.
-    classifyShot(shotAt(0, pitchForHeight(HEAD_Y)), botX, DIST, r)
+    // Aiming straight ahead while the target is offset is a clean miss.
+    classifyShot(shotAt(0, pitchForHeight(CENTER_Y)), botX, DIST, r)
     expect(r.hit).toBe(false)
   })
 
-  it('applies the scale factor as a uniform scale about the bot origin (B1.5)', () => {
-    // HITBOX_CONFIG is the validated singleton; mutate its scaleFactor and
-    // restore it afterwards so other tests see the shipped value.
-    const cfg = HITBOX_CONFIG as unknown as { scaleFactor: number }
-    const prev = cfg.scaleFactor
-    cfg.scaleFactor = 2 // head: r 0.10 → 0.20, centre y 1.55 → 3.10
-    try {
+  it('applies the requested target scale', () => {
+    const targetScale = 0.75
+    const r = createShotResult()
+    const scaledR = targetHalfExtentM(targetScale)
+    const scaledY = scaledR - EYE_HEIGHT_M
+    classifyShot(shotAt(0, pitchForHeight(scaledY, 40)), 0, 40, r, 'sphere', targetScale)
+    expect(r.part).toBe('core')
+    expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
+    // Aim one scaled radius off-centre: a body hit, and exactly one radius in
+    // the reported unit.
+    const yaw = (Math.asin((0.8 * scaledR) / 40) * 180) / Math.PI
+    classifyShot(shotAt(yaw, pitchForHeight(scaledY, 40)), 0, 40, r, 'sphere', targetScale)
+    expect(r.part).toBe('body')
+    expect(r.errorHeadRadiiX).toBeCloseTo((Math.tan((yaw * Math.PI) / 180) * Math.sqrt(40 * 40 + scaledY * scaledY)) / scaledR, 6)
+  })
+
+  it('supports both shapes', () => {
+    for (const shape of ['sphere', 'box'] as const) {
       const r = createShotResult()
-      // A ray pitched at the SCALED head centre hits the head. Under the
-      // old radial-only semantics the centre stayed at 1.55 and this ray
-      // (aimed at 3.10 m height) missed everything.
-      classifyShot(shotAt(0, pitchForHeight(HEAD_Y * 2)), 0, DIST, r)
-      expect(r.part).toBe('head')
-      expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
-      // The scaled tangent boundary doubles: aiming just outside the
-      // doubled head misses, just inside hits. Exact tangent: with the
-      // head centre at slant distance L = √(D²+h²) and the ray pitched at
-      // the centre, the point-to-ray distance is r when
-      // cosΔ = (L·√(L²−r²) − h²) / D².
-      const h2 = HEAD_Y * 2
-      const slant2 = Math.sqrt(DIST * DIST + h2 * h2) // L
-      const cosDelta =
-        (slant2 * Math.sqrt(slant2 * slant2 - (2 * HEAD_R) * (2 * HEAD_R)) - h2 * h2) /
-        (DIST * DIST)
-      const tangentDeg = (Math.acos(cosDelta) * 180) / Math.PI
-      const pitch = pitchForHeight(HEAD_Y * 2)
-      classifyShot(shotAt(tangentDeg * (1 - 1e-4), pitch), 0, DIST, r)
-      expect(r.hit).toBe(true)
-      classifyShot(shotAt(tangentDeg * (1 + 1e-4), pitch), 0, DIST, r)
-      expect(r.hit).toBe(false)
-      // The head-radius unit conversion uses the scaled radius and the
-      // scaled slant distance: a 1° yaw offset at the scaled head centre
-      // is tan(1°)·L metres, divided by the doubled radius.
-      classifyShot(shotAt(1, pitch), 0, DIST, r)
-      const radii2 = r.errorHeadRadiiX
-      const offM = Math.tan((1 * Math.PI) / 180) * slant2
-      expect(radii2).toBeCloseTo(offM / (2 * HEAD_R), 9)
-      cfg.scaleFactor = prev
-      classifyShot(shotAt(1, pitchForHeight(HEAD_Y)), 0, DIST, r)
-      expect(r.errorHeadRadiiX).toBeGreaterThan(radii2) // smaller head = more radii
-    } finally {
-      cfg.scaleFactor = prev
+      classifyShot(shotAt(0, pitchForHeight(CENTER_Y)), 0, DIST, r, shape)
+      expect(r.part).toBe('core')
     }
   })
 
   it('writes into the preallocated result (no fresh object required)', () => {
     const r = createShotResult()
-    const returned = classifyShot(shotAt(0, pitchForHeight(HEAD_Y)), 0, DIST, r)
+    const returned = classifyShot(shotAt(0, pitchForHeight(CENTER_Y)), 0, DIST, r)
     expect(returned).toBe(r)
   })
 })
@@ -195,68 +112,117 @@ describe('classifyShot', () => {
 describe('classifyShotAt (arbitrary yaw offsets and target scale)', () => {
   const DEG = Math.PI / 180
 
-  function targetAt(yawDeg: number, scale: number, distM = DIST): { headCenterXM: number; headCenterYM: number; headCenterZM: number; scale: number } {
+  function targetAt(yawDeg: number, scale: number, distM = DIST): ShotTarget {
     const y = yawDeg * DEG
     return {
-      headCenterXM: distM * Math.sin(y),
-      headCenterYM: HEAD_Y * scale,
-      headCenterZM: -distM * Math.cos(y),
-      scale
+      shape: 'sphere',
+      centerXM: distM * Math.sin(y),
+      centerYM: 0,
+      centerZM: -distM * Math.cos(y),
+      halfExtentM: targetHalfExtentM(scale)
     }
   }
 
-  it('hits the head at a large lateral offset the camera has turned to', () => {
+  it('hits at a large lateral offset the camera has turned to', () => {
     const r = createShotResult()
-    classifyShotAt(shotAt(80, pitchForHeight(HEAD_Y)), targetAt(80, 1), r)
-    expect(r.part).toBe('head')
+    classifyShotAt(shotAt(80, 0), targetAt(80, 1), r)
+    expect(r.part).toBe('core')
     expect(Math.abs(r.errorDegX)).toBeLessThan(1e-9)
     expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
   })
 
-  it('reports the underflick when a 110° Stage 1 target is still behind the view', () => {
+  it('reports the underflick when a target is still behind the view', () => {
     const r = createShotResult()
-    // Spawn view (yaw 0) with the target 110° to the right: behind the ray,
-    // so no forward shot can reach it — a miss with the full angular error.
-    classifyShotAt(shotAt(0, pitchForHeight(HEAD_Y)), targetAt(110, 1), r)
+    classifyShotAt(shotAt(0, 0), targetAt(110, 1), r)
     expect(r.hit).toBe(false)
     expect(r.part).toBeNull()
     expect(r.errorDegX).toBeCloseTo(-110, 9)
-    // Turning the full 110° brings the same target dead ahead and hits. The
-    // target's stage-frame Z is positive here, which is exactly why the
-    // behind test must use the shot ray rather than the −Z hemisphere.
     const turned = createShotResult()
-    classifyShotAt(shotAt(110, pitchForHeight(HEAD_Y)), targetAt(110, 1), turned)
-    expect(turned.part).toBe('head')
+    classifyShotAt(shotAt(110, 0), targetAt(110, 1), turned)
+    expect(turned.part).toBe('core')
     expect(Math.abs(turned.errorDegX)).toBeLessThan(1e-9)
     // The signed chord offset stays meaningful for the behind case.
     expect(r.errorHeadRadiiX).toBeLessThan(0)
   })
 
-  it('supports a scaled target (Stage 2: scale 0.75 at 40 m)', () => {
-    const dist = 40
-    const scale = 0.75
-    const headY = HEAD_Y * scale
+  it('resolves the sphere silhouette boundary exactly', () => {
     const r = createShotResult()
-    classifyShotAt(shotAt(0, pitchForHeight(headY, dist)), targetAt(0, scale, dist), r)
-    expect(r.part).toBe('head')
-    expect(Math.abs(r.errorDegY)).toBeLessThan(1e-9)
-    // Endpoint error is measured in the SCALED head radius.
-    const pitch = pitchForHeight(headY, dist)
-    classifyShotAt(shotAt(1, pitch), targetAt(0, scale, dist), r)
-    const slant = Math.sqrt(dist * dist + headY * headY)
-    expect(r.errorHeadRadiiX).toBeCloseTo((Math.tan(1 * DEG) * slant) / (HEAD_R * scale), 9)
-    // The scaled head boundary is resolved exactly like the unscaled one.
-    const tangent = Math.atan(HEAD_R * scale / dist) / DEG
-    classifyShotAt(shotAt(tangent * (1 - 1e-4), pitch), targetAt(0, scale, dist), r)
+    const tangentDeg = (Math.asin(R / DIST) * 180) / Math.PI
+    classifyShotAt(shotAt(tangentDeg * (1 - 1e-6), 0), eyeLevelTarget('sphere'), r)
     expect(r.hit).toBe(true)
-    classifyShotAt(shotAt(tangent * (1 + 1e-4), pitch), targetAt(0, scale, dist), r)
+    classifyShotAt(shotAt(tangentDeg * (1 + 1e-6), 0), eyeLevelTarget('sphere'), r)
     expect(r.hit).toBe(false)
   })
 
-  it('matches classifyShot for a straight-ahead offset bot', () => {
+  it('resolves the box side-face boundary exactly', () => {
+    const r = createShotResult()
+    // A box's silhouette is widest at its NEAR corners (z = -(DIST - R)), not
+    // at the centre plane: the ray that grazes x = R does so on the near face.
+    const tangentDeg = (Math.atan(R / (DIST - R)) * 180) / Math.PI
+    classifyShotAt(shotAt(tangentDeg * (1 - 1e-6), 0), eyeLevelTarget('box'), r)
+    expect(r.hit).toBe(true)
+    classifyShotAt(shotAt(tangentDeg * (1 + 1e-6), 0), eyeLevelTarget('box'), r)
+    expect(r.hit).toBe(false)
+  })
+
+  it('hits a box corner that the inscribed sphere would miss', () => {
+    const r = createShotResult()
+    const x = 0.9 * R
+    const y = 0.9 * R
+    const yaw = (Math.atan2(x, DIST) * 180) / Math.PI
+    const pitch = (Math.atan2(y, DIST) * 180) / Math.PI
+    classifyShotAt(shotAt(yaw, pitch), eyeLevelTarget('box'), r)
+    expect(r.hit).toBe(true)
+    // The sphere of the same half-extent does not reach that corner.
+    classifyShotAt(shotAt(yaw, pitch), eyeLevelTarget('sphere'), r)
+    expect(r.hit).toBe(false)
+  })
+
+  it('scales endpoint error in target radii (±1 = nominal edge)', () => {
+    const r = createShotResult()
+    classifyShotAt(shotAt(1, 0), eyeLevelTarget('sphere'), r)
+    expect(r.errorDegX).toBeCloseTo(1, 6)
+    expect(r.errorHeadRadiiX).toBeCloseTo((Math.tan(DEG) * DIST) / R, 6)
+    // Vertical: aim one target-radius above centre.
+    classifyShotAt(shotAt(0, pitchForHeight(R)), eyeLevelTarget('sphere'), r)
+    expect(r.errorDegY).toBeGreaterThan(0)
+    expect(r.errorHeadRadiiY).toBeGreaterThan(0.99)
+    expect(r.errorHeadRadiiY).toBeLessThan(1.01)
+  })
+
+  it('signs errors: positive = right of / above centre', () => {
+    const r = createShotResult()
+    classifyShotAt(shotAt(2, 0), eyeLevelTarget('sphere'), r)
+    expect(r.errorDegX).toBeGreaterThan(0)
+    classifyShotAt(shotAt(-2, 0), eyeLevelTarget('sphere'), r)
+    expect(r.errorDegX).toBeLessThan(0)
+    classifyShotAt(shotAt(0, 1), eyeLevelTarget('sphere'), r)
+    expect(r.errorDegY).toBeGreaterThan(0)
+    classifyShotAt(shotAt(0, -1), eyeLevelTarget('sphere'), r)
+    expect(r.errorDegY).toBeLessThan(0)
+  })
+
+  it('uses the precision core radius for the headshot boundary', () => {
+    const r = createShotResult()
+    // Concentric core: tangent at atan(coreR / DIST) on the front face.
+    const coreTangentDeg = (Math.atan(CORE_R / DIST) * 180) / Math.PI
+    classifyShotAt(shotAt(coreTangentDeg * 0.98, 0), eyeLevelTarget('sphere'), r)
+    expect(r.part).toBe('core')
+    classifyShotAt(shotAt(coreTangentDeg * 1.02, 0), eyeLevelTarget('sphere'), r)
+    expect(r.hit).toBe(true)
+    expect(r.part).toBe('body')
+  })
+
+  it('matches classifyShot for a straight-ahead offset target', () => {
     const botX = 3
-    const target = { headCenterXM: botX, headCenterYM: HEAD_Y, headCenterZM: -DIST, scale: HITBOX_CONFIG.scaleFactor }
-    const shot = shotAt((Math.atan2(botX, DIST) * 180) / Math.PI, pitchForHeight(HEAD_Y))
+    const target: ShotTarget = {
+      shape: 'sphere',
+      centerXM: botX,
+      centerYM: CENTER_Y,
+      centerZM: -DIST,
+      halfExtentM: R
+    }
+    const shot = shotAt((Math.atan2(botX, DIST) * 180) / Math.PI, pitchForHeight(CENTER_Y))
     const a = createShotResult()
     const b = createShotResult()
     classifyShot(shot, botX, DIST, a)
@@ -264,17 +230,65 @@ describe('classifyShotAt (arbitrary yaw offsets and target scale)', () => {
     expect(b).toEqual(a)
   })
 
-  it('validates the target shape and treats coordinates behind the eye as a miss', () => {
+  it('validates the target geometry and treats coordinates behind the eye as a miss', () => {
     const r = createShotResult()
-    expect(() => classifyShotAt(shotAt(0, 0), { headCenterXM: 0, headCenterYM: HEAD_Y, headCenterZM: -DIST, scale: 0 }, r)).toThrow(
-      /scale/
-    )
     expect(() =>
-      classifyShotAt(shotAt(0, 0), { headCenterXM: Number.NaN, headCenterYM: HEAD_Y, headCenterZM: -DIST, scale: 1 }, r)
+      classifyShotAt(shotAt(0, 0), { shape: 'sphere', centerXM: 0, centerYM: 0, centerZM: -DIST, halfExtentM: 0 }, r)
+    ).toThrow(/halfExtentM/)
+    expect(() =>
+      classifyShotAt(
+        shotAt(0, 0),
+        { shape: 'sphere', centerXM: Number.NaN, centerYM: 0, centerZM: -DIST, halfExtentM: R },
+        r
+      )
     ).toThrow(/finite/)
     expect(() =>
-      classifyShotAt(shotAt(0, 0), { headCenterXM: 0, headCenterYM: HEAD_Y, headCenterZM: 1, scale: 1 }, r)
+      classifyShotAt(
+        shotAt(0, 0),
+        { shape: 'pyramid' as TargetShape, centerXM: 0, centerYM: 0, centerZM: -DIST, halfExtentM: R },
+        r
+      )
+    ).toThrow(/shape/)
+    expect(() =>
+      classifyShotAt(shotAt(0, 0), { shape: 'sphere', centerXM: 0, centerYM: 0, centerZM: 1, halfExtentM: R }, r)
     ).not.toThrow()
     expect(r.hit).toBe(false)
   })
+})
+
+describe('mounted placement and the hit classifier agree (end to end)', () => {
+  // The viewport fills its ShotTarget from placeMountedTarget and draws the body
+  // at the same centre; this pins that a shot aimed by that same placement
+  // lands, and a shot at the stand below it does not.
+  const aim = (yawDeg: number, pitchDeg: number): ShotEvent => {
+    const shot: ShotEvent = { t: 0, yawDeg, pitchDeg, dirX: 0, dirY: 0, dirZ: 0 }
+    lookDirection(yawDeg, pitchDeg, shot)
+    return shot
+  }
+  for (const shape of ['sphere', 'box'] as const) {
+    for (const [yawDeg, distanceM] of [
+      [0, 10],
+      [-15, 25],
+      [22, 40]
+    ] as const) {
+      it(`${shape} at ${distanceM} m, yaw ${yawDeg}°`, () => {
+        const p = placeMountedTarget({ yawDeg, distanceM, targetScale: 1 })
+        const target: ShotTarget = {
+          shape,
+          centerXM: p.centerRelXM,
+          centerYM: p.centerRelYM,
+          centerZM: p.centerRelZM,
+          halfExtentM: p.halfExtentM
+        }
+        const centre = classifyShotAt(aim(p.yawDeg, p.pitchDeg), target, createShotResult())
+        expect(centre.hit).toBe(true)
+        expect(centre.headshot).toBe(true)
+        expect(Math.abs(centre.errorDegX)).toBeLessThan(1e-9)
+        expect(Math.abs(centre.errorDegY)).toBeLessThan(1e-9)
+        // Aim at the stand: 1.5 half-extents below the centre — scenery, not target.
+        const standPitch = (Math.atan2(p.centerRelYM - 1.5 * p.halfExtentM, distanceM) * 180) / Math.PI
+        expect(classifyShotAt(aim(p.yawDeg, standPitch), target, createShotResult()).hit).toBe(false)
+      })
+    }
+  }
 })
