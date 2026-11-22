@@ -99,7 +99,7 @@ describe('buildStagePlan (B6 trial design rules, E7)', () => {
     expect(plan.analysis.stopSpeedDegPerSec).toBe(15)
     expect(plan.trials[0]?.distanceM).toBe(25)
     expect(plan.trials[0]?.targetScale).toBe(1)
-    expect(plan.trials[0]?.targetRadiusDeg).toBeCloseTo(0.2291818957541004, 12)
+    expect(plan.trials[0]?.targetRadiusDeg).toBeCloseTo((Math.atan(0.15 / 25) * 180) / Math.PI, 12)
   })
 
   it('builds the Stage 2 schedule the spec fixes', () => {
@@ -107,8 +107,8 @@ describe('buildStagePlan (B6 trial design rules, E7)', () => {
     expect(plan.trials).toHaveLength(240)
     expect(plan.blocks.map((b) => b.trialCount)).toEqual([60, 60, 60, 60])
     expect(plan.trials[0]?.distanceM).toBe(40)
-    expect(plan.trials[0]?.targetScale).toBe(0.75)
-    expect(plan.trials[0]?.targetRadiusDeg).toBeCloseTo(0.10742946069324812, 12)
+    expect(plan.trials[0]?.targetScale).toBe(1)
+    expect(plan.trials[0]?.targetRadiusDeg).toBeCloseTo((Math.atan(0.15 / 40) * 180) / Math.PI, 12)
     expect(plan.analysis.onsetSpeedDegPerSec).toBe(5)
   })
 

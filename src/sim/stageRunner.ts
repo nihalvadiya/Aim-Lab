@@ -362,7 +362,10 @@ function meanOrZero(values: readonly number[]): number {
   return sum / values.length
 }
 
-function recordToBias(record: StageTrialRecord): BiasTrial {
+/** Exported for `src/analyst/tools.ts` (`get_directional_bias`): the same
+ * record→trial mapping the runner itself uses internally, so the analyst's
+ * ad hoc per-direction/per-distance pooling can never drift from it. */
+export function recordToBias(record: StageTrialRecord): BiasTrial {
   const m = record.metrics
   return {
     direction: record.spec.direction,
