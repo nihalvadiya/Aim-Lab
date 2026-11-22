@@ -11,9 +11,9 @@
  */
 import stage6Json from '../../stage6.json'
 import stage7Json from '../../stage7.json'
-import { HITBOX_CONFIG, angularSizeDeg } from '../../core/hitboxes'
+import { targetAngularRadiusDeg, targetHalfExtentM } from '../../core/targets'
 import { analysisConfigFor } from '../../core/stages'
-import { stageSpawnPitchDeg } from '../../core/stages'
+import { FRONT_FACING_OFFSET_LIMIT_DEG, stageSpawnPitchDeg } from '../../core/stages'
 import { weaponByName } from '../../core/weapons'
 import { mulberry32 } from '../../core/stats'
 import { deriveFlickMetrics, type FlickTrialMetrics, type SampleWindow } from '../../core/flick'
@@ -87,6 +87,9 @@ export function validatePeekConfig(c: PeekConfig): PeekConfig {
   const offsets = new Set<number>()
   for (const offset of s.offsetsDeg) {
     if (!Number.isFinite(offset) || offset <= 0) throw new RangeError('stage.offsetsDeg entries must be positive finite numbers')
+    if (offset >= FRONT_FACING_OFFSET_LIMIT_DEG) {
+      throw new RangeError('stage.offsetsDeg entries must stay inside the forward spawn cone')
+    }
     if (offsets.has(offset)) throw new RangeError('stage.offsetsDeg entries must be distinct')
     offsets.add(offset)
   }
@@ -167,8 +170,10 @@ export function buildPeekPlan(seed: number, config: PeekConfig): PeekPlan {
   const rng = mulberry32(seed)
   const stage = config.stage
   const basePitch = stageSpawnPitchDeg(stage.targetDistanceM, stage.targetScale)
-  const radiusM = HITBOX_CONFIG.bot.head.radiusM * HITBOX_CONFIG.scaleFactor * stage.targetScale
-  const radiusDeg = angularSizeDeg(radiusM, stage.targetDistanceM) / 2
+  const radiusDeg = targetAngularRadiusDeg(
+    targetHalfExtentM(stage.targetScale),
+    stage.targetDistanceM
+  )
   const trials: PeekTrialSpec[] = []
   const blocks: PeekBlockSpec[] = []
   let index = 0
@@ -185,6 +190,7 @@ export function buildPeekPlan(seed: number, config: PeekConfig): PeekPlan {
     }
     previousSigned = signed
     const peekDelayMs = stage.peekDelayMinMs + rng() * (stage.peekDelayMaxMs - stage.peekDelayMinMs)
+    const pitchJitterDeg = (rng() * 2 - 1) * stage.pitchJitterDeg
     return {
       index,
       blockIndex,
@@ -196,12 +202,12 @@ export function buildPeekPlan(seed: number, config: PeekConfig): PeekPlan {
       zoom: condition.zoom ?? null,
       direction,
       targetYawOffsetDeg: signed,
-      targetPitchOffsetDeg: (rng() * 2 - 1) * stage.pitchJitterDeg,
+      targetPitchOffsetDeg: -pitchJitterDeg,
       targetRadiusDeg: radiusDeg,
       distanceM: stage.targetDistanceM,
       targetScale: stage.targetScale,
       spawnYawDeg: 0,
-      spawnPitchDeg: basePitch,
+      spawnPitchDeg: basePitch + pitchJitterDeg,
       peekDelayMs,
       responseWindowMs: stage.responseWindowMs,
       scopeInMs: stage.scopeInMs ?? 0

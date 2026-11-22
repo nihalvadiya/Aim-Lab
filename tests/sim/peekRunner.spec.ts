@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FRONT_FACING_OFFSET_LIMIT_DEG } from '../../core/stages'
 import {
   PEEK6_CONFIG,
   PEEK7_CONFIG,
@@ -79,6 +80,7 @@ describe('peek plan', () => {
     )
     expect(() => validatePeekConfig(bad({ offsetsDeg: [] }))).toThrow(/offsetsDeg/)
     expect(() => validatePeekConfig(bad({ offsetsDeg: [10, 10] }))).toThrow(/distinct/)
+    expect(() => validatePeekConfig(bad({ offsetsDeg: [FRONT_FACING_OFFSET_LIMIT_DEG] }))).toThrow(/forward spawn cone/)
     expect(() => validatePeekConfig(bad({ peekDelayMinMs: 900, peekDelayMaxMs: 100 }))).toThrow(/must not precede/)
     expect(() => validatePeekConfig(bad({ trialsPerCondition: 0 }))).toThrow(/trialsPerCondition/)
     expect(() => validatePeekConfig(bad({ targetScale: 3 }))).toThrow(/targetScale/)
