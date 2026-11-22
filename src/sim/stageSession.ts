@@ -310,16 +310,21 @@ export class StageSession {
     const spec = this.currentRunner.beginTrial()
     this.recorder.reset()
     this.lastSampleT = tMs
+    // The rendered head is grounded, so its true elevation is the spawn pitch.
+    // The plan's "small random pitch offset" is applied to the *spawn* view
+    // instead of the target: the crosshair starts that much above/below the
+    // head, while the body itself stays exactly on the floor. The recorded
+    // target offset is therefore the negative of the plan's jitter; their sum
+    // (the target's elevation relative to spawn) is unchanged, so every metric
+    // is bit-identical to the old convention.
+    const jitterDeg = spec.targetPitchOffsetDeg
     const active: ActiveTrial = {
       spec,
       spawnTMs: tMs,
       spawnYawDeg: 0,
-      // The crosshair resets to a standing bot's head height at this distance
-      // and scale, so a head-size target appears where a real enemy's head
-      // would be; the plan's pitch jitter then offsets the target from it.
-      spawnPitchDeg: stageSpawnPitchDeg(spec.distanceM, spec.targetScale),
+      spawnPitchDeg: stageSpawnPitchDeg(spec.distanceM, spec.targetScale) + jitterDeg,
       targetYawOffsetDeg: spec.targetYawOffsetDeg,
-      targetPitchOffsetDeg: spec.targetPitchOffsetDeg,
+      targetPitchOffsetDeg: -jitterDeg,
       timeoutTMs: tMs + STAGES_CONFIG.pacing.trialTimeoutSeconds * 1000
     }
     this.activeState = active

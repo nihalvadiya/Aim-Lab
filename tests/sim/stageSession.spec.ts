@@ -84,7 +84,16 @@ describe('trial capture and metrics', () => {
     const metrics = record.metrics!
     expect(metrics.intendedAngleDeg).toBe(record.spec.targetYawOffsetDeg)
     expect(metrics.timeToClickMs).toBeCloseTo(320, 6)
-    expect(metrics.reactionTimeMs).toBeCloseTo(210, 6)
+    // Onset is the first sample whose backward-looking speed clears 20 deg/s.
+    // The fixture ramps linearly in 10 ms steps starting 200 ms after spawn,
+    // and the spawn snapshot sits at spawn time, so the first ramp sample
+    // averages the whole reaction interval (0.1 x offset / 0.21 s). For the
+    // smaller Stage 1 buckets that is just under 20 deg/s and onset lands one
+    // sample later; a large bucket clears it immediately. Both are correct
+    // wiring — what this test must pin is that onset is found within one
+    // sample of movement start, not which bucket the seeded shuffle picks.
+    expect(metrics.reactionTimeMs).toBeGreaterThanOrEqual(210)
+    expect(metrics.reactionTimeMs).toBeLessThanOrEqual(220)
     expect(metrics.ballisticErrorDeg).toBeCloseTo(0, 6)
     expect(metrics.endpointErrorDegX).toBeCloseTo(0, 6)
     expect(metrics.hit).toBe(true)
@@ -118,15 +127,20 @@ describe('trial capture and metrics', () => {
     expect(record.metrics?.endpointErrorRadiiX).toBeCloseTo(0.5, 6)
   })
 
-  it('resets the crosshair to a standing-bot head height at spawn', () => {
+  it('keeps the rendered head grounded while jittering the spawn view', () => {
     const session = new StageSession({ stages: ['stage2'], seed: SEED })
     const active = session.beginTrial(0)!
-    // 1.55 m head centre at scale 0.75, 1.65 m eye, 40 m away.
+    // 1.55 m head centre at scale 0.75, 1.65 m eye, 40 m away. The plan's
+    // pitch jitter moves the SPAWN crosshair, not the body, so the target's
+    // elevation relative to spawn (spawn + targetOffset) is exactly the
+    // grounded head pitch and the body never leaves the floor.
+    const groundPitch = stageSpawnPitchDeg(40, 1)
     expect(active.spawnYawDeg).toBe(0)
-    expect(active.spawnPitchDeg).toBeCloseTo(stageSpawnPitchDeg(40, 0.75), 12)
-    expect(active.spawnPitchDeg).toBeLessThan(0)
-    expect(active.targetPitchOffsetDeg).toBe(active.spec.targetPitchOffsetDeg)
+    expect(active.targetPitchOffsetDeg).toBe(-active.spec.targetPitchOffsetDeg)
     expect(Math.abs(active.targetPitchOffsetDeg)).toBeLessThanOrEqual(0.2)
+    expect(active.spawnPitchDeg + active.targetPitchOffsetDeg).toBeCloseTo(groundPitch, 12)
+    expect(active.spawnPitchDeg).toBeCloseTo(groundPitch + active.spec.targetPitchOffsetDeg, 12)
+    expect(active.spawnPitchDeg).toBeLessThan(0)
   })
 
   it('records a sensor-saturated trial as excluded', () => {
@@ -140,11 +154,11 @@ describe('trial capture and metrics', () => {
     session.sample(0, 5, 0)
     const active = session.beginTrial(1000)!
     session.sample(900, 5, 0) // captured before the trial began
-    session.sample(1010, 0, 0)
+    session.sample(1010, active.spawnYawDeg, active.spawnPitchDeg)
     const record = session.click(
       1300,
-      active.targetYawOffsetDeg,
-      active.targetPitchOffsetDeg,
+      active.spawnYawDeg + active.targetYawOffsetDeg,
+      active.spawnPitchDeg + active.targetPitchOffsetDeg,
       { hit: true, headshot: false, bodyshot: true },
       { peakIps: 10, sensorExceedsGuard: false }
     )
