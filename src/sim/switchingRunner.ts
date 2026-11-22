@@ -13,8 +13,8 @@
  * snapshot is only taken at a trial boundary.
  */
 import stage5Json from '../../stage5.json'
-import { HITBOX_CONFIG, angularSizeDeg } from '../../core/hitboxes'
-import { stageSpawnPitchDeg } from '../../core/stages'
+import { targetAngularRadiusDeg, targetHalfExtentM } from '../../core/targets'
+import { FRONT_FACING_OFFSET_LIMIT_DEG, stageSpawnPitchDeg } from '../../core/stages'
 import { mulberry32 } from '../../core/stats'
 import { computeSwitchingMetrics, type SwitchTargetOutcome, type SwitchingMetrics } from '../../core/switching'
 import type { ShotOutcome } from '../../core/flick'
@@ -70,6 +70,9 @@ export function validateSwitchingConfig(c: SwitchingConfig): SwitchingConfig {
   const seen = new Set<number>()
   for (const angle of s.anglePoolDeg) {
     if (!Number.isFinite(angle) || angle === 0) throw new RangeError('stage.anglePoolDeg entries must be non-zero finite numbers')
+    if (Math.abs(angle) >= FRONT_FACING_OFFSET_LIMIT_DEG) {
+      throw new RangeError('stage.anglePoolDeg entries must stay inside the forward spawn cone')
+    }
     if (seen.has(angle)) throw new RangeError('stage.anglePoolDeg entries must be distinct')
     seen.add(angle)
   }
@@ -169,15 +172,17 @@ export function buildSwitchingPlan(seed: number, config: SwitchingConfig = SWITC
       const yawOffsetDeg = picked.angles[slot] as number
       const pitchOffsetDeg =
         basePitch + (rng() * 2 - 1) * stage.pitchJitterDeg
-      const scale = HITBOX_CONFIG.scaleFactor * stage.targetScale
-      const radiusM = HITBOX_CONFIG.bot.head.radiusM * scale
+      const radiusDeg = targetAngularRadiusDeg(
+        targetHalfExtentM(stage.targetScale),
+        stage.distanceM
+      )
       return {
         id: targetIndex,
         yawOffsetDeg,
         pitchOffsetDeg,
         distanceM: stage.distanceM,
         scale: stage.targetScale,
-        radiusDeg: angularSizeDeg(radiusM, stage.distanceM) / 2
+        radiusDeg
       }
     })
     return {

@@ -1,5 +1,6 @@
 /** Stage 5 switching plan/runner/session tests (PART B 6 Stage 5, E7, B2). */
 import { describe, expect, it } from 'vitest'
+import { FRONT_FACING_OFFSET_LIMIT_DEG } from '../../core/stages'
 import {
   SWITCHING_CONFIG,
   SwitchingRunner,
@@ -29,6 +30,7 @@ describe('validateSwitchingConfig', () => {
     expect(() => validateSwitchingConfig(bad({ anglePoolDeg: [1, 2] }))).toThrow(/anglePoolDeg/)
     expect(() => validateSwitchingConfig(bad({ anglePoolDeg: [0, 10, 20, 30] }))).toThrow(/anglePoolDeg/)
     expect(() => validateSwitchingConfig(bad({ anglePoolDeg: [10, 10, 20, 30] }))).toThrow(/distinct/)
+    expect(() => validateSwitchingConfig(bad({ anglePoolDeg: [10, FRONT_FACING_OFFSET_LIMIT_DEG, 20, 30] }))).toThrow(/forward spawn cone/)
     expect(() => validateSwitchingConfig(bad({ pitchJitterDeg: -1 }))).toThrow(/pitchJitterDeg/)
     expect(() => validateSwitchingConfig(bad({ trialLimitMs: 0 }))).toThrow(/trialLimitMs/)
     expect(() => validateSwitchingConfig(bad({ scoredTrials: 0 }))).toThrow(/scoredTrials/)
