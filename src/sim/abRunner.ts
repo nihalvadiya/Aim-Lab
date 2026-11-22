@@ -400,13 +400,16 @@ export class AbRunner {
     const spec = this.plan.trials[this.nextIndex] as AbTrialSpec
     this.recorder.reset()
     this.lastSampleT = tMs
+    // Same grounded convention as StageSession: jitter the spawn view, keep
+    // the body on the floor, and record the complementary target offset.
+    const jitterDeg = spec.targetPitchOffsetDeg
     const active: AbActiveTrial = {
       spec,
       spawnTMs: tMs,
       spawnYawDeg: 0,
-      spawnPitchDeg: stageSpawnPitchDeg(spec.distanceM, spec.targetScale),
+      spawnPitchDeg: stageSpawnPitchDeg(spec.distanceM, spec.targetScale) + jitterDeg,
       targetYawOffsetDeg: spec.targetYawOffsetDeg,
-      targetPitchOffsetDeg: spec.targetPitchOffsetDeg,
+      targetPitchOffsetDeg: -jitterDeg,
       timeoutTMs: tMs + STAGES_CONFIG.pacing.trialTimeoutSeconds * 1000
     }
     this.activeState = active
