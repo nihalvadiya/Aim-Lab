@@ -100,6 +100,8 @@ describe('validateTrackingConfig', () => {
     expect(() => validateTrackingConfig(bad({ windowSeconds: 0 }))).toThrow(/windowSeconds/)
     expect(() => validateTrackingConfig(bad({ windowsPerCondition: 0 }))).toThrow(/windowsPerCondition/)
     expect(() => validateTrackingConfig(bad({ halfWidthM: 0 }))).toThrow(/halfWidthM/)
+    // A sweep that leaves the forward spawn cone at the nearest distance is rejected.
+    expect(() => validateTrackingConfig(bad({ halfWidthM: 9 }))).toThrow(/forward spawn cone/)
     expect(() => validateTrackingConfig(bad({ targetScale: 0.4 }))).toThrow(/targetScale/)
     expect(() => validateTrackingConfig(bad({ warmup: { speedMps: 0, distanceM: 25, windowSeconds: 12 } }))).toThrow(
       /warmup.speedMps/

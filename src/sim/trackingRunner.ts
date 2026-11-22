@@ -22,8 +22,8 @@
  */
 import trackingJson from '../../tracking.json'
 import stage4Json from '../../stage4.json'
-import { HITBOX_CONFIG, angularSizeDeg } from '../../core/hitboxes'
-import { stageSpawnPitchDeg } from '../../core/stages'
+import { targetAngularRadiusDeg, targetHalfExtentM } from '../../core/targets'
+import { FRONT_FACING_OFFSET_LIMIT_DEG, stageSpawnPitchDeg } from '../../core/stages'
 import { mulberry32 } from '../../core/stats'
 import {
   computeTrackingMetrics,
@@ -86,19 +86,29 @@ export function validateTrackingConfig(c: TrackingConfig): TrackingConfig {
   assertPositive(s.windowSeconds, 'stage.windowSeconds')
   assertPositiveInteger(s.windowsPerCondition, 'stage.windowsPerCondition')
   assertPositive(s.halfWidthM, 'stage.halfWidthM')
+  // The strafe's widest bearing (at the nearest distance) must stay inside the
+  // same forward spawn cone every other stage uses.
+  const widestDeg = (Math.atan2(s.halfWidthM, Math.min(...s.distancesM)) * 180) / Math.PI
+  if (widestDeg >= FRONT_FACING_OFFSET_LIMIT_DEG) {
+    throw new RangeError('stage.halfWidthM sweeps the target outside the forward spawn cone at the nearest distance')
+  }
   if (!Number.isFinite(s.targetScale) || s.targetScale < 0.5 || s.targetScale > 2) {
     throw new RangeError('stage.targetScale must be in 0.5-2')
   }
   if (s.motion !== undefined) {
     const kind = (s.motion as { kind: string }).kind
     if (kind === 'strafe-stop') {
-      const motion = s.motion as { kind: 'strafe-stop'; stopMs: number; holdMs: number }
+      const motion = s.motion as { kind: 'strafe-stop'; stopMs: number; holdMs: number; accelMs?: number }
       assertPositive(motion.stopMs, 'stage.motion.stopMs')
       if (!Number.isFinite(motion.holdMs) || motion.holdMs < 0) {
         throw new RangeError('stage.motion.holdMs must be a non-negative finite number')
       }
+      const accelMs = motion.accelMs ?? 0
+      if (!Number.isFinite(accelMs) || accelMs < 0) {
+        throw new RangeError('stage.motion.accelMs must be a non-negative finite number')
+      }
       for (const speed of s.speedsMps) {
-        if ((speed * motion.stopMs) / 2000 >= s.halfWidthM) {
+        if ((speed * motion.stopMs) / 2000 >= s.halfWidthM || (speed * (motion.stopMs + accelMs)) / 2000 >= 2 * s.halfWidthM) {
           throw new RangeError('stage.motion.stopMs is too long to reach the strafe bound')
         }
       }
@@ -186,8 +196,10 @@ function specFor(
   },
   config: TrackingConfig
 ): TrackingTrialSpec {
-  const scale = HITBOX_CONFIG.scaleFactor * config.stage.targetScale
-  const radiusM = HITBOX_CONFIG.bot.head.radiusM * scale
+  const targetRadiusDeg = targetAngularRadiusDeg(
+    targetHalfExtentM(config.stage.targetScale),
+    options.distanceM
+  )
   return {
     index,
     blockIndex,
@@ -200,7 +212,7 @@ function specFor(
     windowMs: options.windowMs,
     motion: config.stage.motion ?? { kind: 'linear' },
     targetScale: config.stage.targetScale,
-    targetRadiusDeg: angularSizeDeg(radiusM, options.distanceM) / 2,
+    targetRadiusDeg,
     targetPitchDeg: stageSpawnPitchDeg(options.distanceM, config.stage.targetScale)
   }
 }
