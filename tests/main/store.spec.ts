@@ -254,11 +254,35 @@ describe('run persistence: SQLite primary path', () => {
   it.skipIf(!sqliteLoadable)('stores and reloads stage and solver runs', () => {
     exerciseRunPersistence(() => openStore(makeTempDir()))
   })
+
+  it.skipIf(!sqliteLoadable)('deleteAllData wipes Stage 0 and every stage/solver run', () => {
+    const { store } = openStore(makeTempDir())
+    store.saveStage0(sampleCompletion())
+    store.saveStageRun(stageRun())
+    store.saveSolverRun(solverRun())
+    store.deleteAllData()
+    expect(store.loadStage0()).toBeNull()
+    expect(store.listStageRuns()).toEqual([])
+    expect(store.listSolverRuns()).toEqual([])
+    store.close()
+  })
 })
 
 describe('run persistence: JSON fallback path', () => {
   it('stores and reloads stage and solver runs', () => {
     exerciseRunPersistence(() => openStore(makeTempDir(), 'forbidden?name'))
+  })
+
+  it('deleteAllData wipes Stage 0 and every stage/solver run', () => {
+    const { store } = openStore(makeTempDir(), 'forbidden?name')
+    store.saveStage0(sampleCompletion())
+    store.saveStageRun(stageRun())
+    store.saveSolverRun(solverRun())
+    store.deleteAllData()
+    expect(store.loadStage0()).toBeNull()
+    expect(store.listStageRuns()).toEqual([])
+    expect(store.listSolverRuns()).toEqual([])
+    store.close()
   })
 
   it('keeps a stage0-only file backwards compatible and preserves both sides', () => {

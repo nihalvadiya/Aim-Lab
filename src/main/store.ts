@@ -40,6 +40,8 @@ export interface AimStore {
   saveSolverRun(record: SolverRunRecord): void
   listSolverRuns(): SolverRunIndexEntry[]
   loadSolverRun(id: string): SolverRunRecord | null
+  /** Settings "data delete" (B10.4 #9): wipes Stage 0 + every stage/solver run. Irreversible. */
+  deleteAllData(): void
   close(): void
 }
 
@@ -320,6 +322,10 @@ class SqliteStore implements AimStore {
     return row === undefined ? null : solverRowToRecord(row)
   }
 
+  deleteAllData(): void {
+    ;(this.db as { exec(sql: string): void }).exec('DELETE FROM app_state; DELETE FROM stage_runs; DELETE FROM solver_runs;')
+  }
+
   close(): void {
     ;(this.db as { close(): void }).close()
   }
@@ -420,6 +426,10 @@ class JsonStore implements AimStore {
     if (record === undefined) return null
     assertSolverRunRecord(record)
     return record
+  }
+
+  deleteAllData(): void {
+    this.writeState({})
   }
 
   close(): void {
