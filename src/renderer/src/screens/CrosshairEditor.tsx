@@ -76,7 +76,9 @@ export default function CrosshairEditor({
   ): React.ReactElement {
     return (
       <label>
-        {label}{' '}
+        <span>
+          {label} <span className="note">0–{max}</span>
+        </span>
         <input
           type="number"
           min={0}
@@ -84,15 +86,13 @@ export default function CrosshairEditor({
           step={1}
           value={value}
           onChange={(e) => onInput(Number(e.target.value))}
-        />{' '}
-        / {max}
+        />
       </label>
     )
   }
 
   return (
     <section className="crosshair-editor">
-      <h2>Crosshair editor</h2>
       <div className="crosshair-preview" ref={previewRef} />
       <div className="editor-controls">
         <fieldset>
@@ -116,7 +116,7 @@ export default function CrosshairEditor({
               type="radio"
               name="crosshair-color"
               checked={config.colorPreset === 'custom'}
-              onChange={() => patch({ colorPreset: 'custom', colorHex: config.colorHex || '#00FFFF' })}
+              onChange={() => patch({ colorPreset: 'custom', colorHex: config.colorHex || '#FFFFFF' })}
             />
             custom{' '}
             <input

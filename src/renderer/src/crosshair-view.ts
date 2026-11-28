@@ -59,19 +59,25 @@ export function mountCrosshairView(parent: HTMLElement): CrosshairView {
     outlineThickness: number
   ): void {
     // Outline pads the line outward on every side.
-    const w = thickness + 2 * outlineThickness
-    const h = length + 2 * outlineThickness
-    line.style.width = `${w}px`
-    line.style.height = `${h}px`
+    const thicknessPx = thickness + 2 * outlineThickness
+    const lengthPx = length + 2 * outlineThickness
     line.style.background = color
-    line.style.boxShadow =
-      outlineThickness > 0 ? `0 0 0 ${outlineThickness}px ${OUTLINE_COLOR}` : 'none'
-    // Centre the line on the origin, then shift by offset (+ length/2 so
-    // the inner edge sits at `offset` from centre).
+    line.style.borderRadius = '1px'
+    // A solid contrast outline does the readability work; no coloured halo, so
+    // the mark stays a crisp crosshair instead of a glowing artefact.
+    line.style.boxShadow = outlineThickness > 0 ? `0 0 0 ${outlineThickness}px ${OUTLINE_COLOR}` : ''
+    // Vertical lines are thin and tall; horizontal lines are wide and short.
+    // (An earlier version sized both as vertical bars, which made the
+    // crosshair render as four parallel strips.)
     if (vertical) {
-      line.style.transform = `translate(${-w / 2}px, ${positive ? offset : -offset - h}px)`
+      line.style.width = `${thicknessPx}px`
+      line.style.height = `${lengthPx}px`
+      // Centre on the origin, then shift so the inner edge sits at `offset`.
+      line.style.transform = `translate(${-thicknessPx / 2}px, ${positive ? offset : -offset - lengthPx}px)`
     } else {
-      line.style.transform = `translate(${positive ? offset : -offset - w}px, ${-h / 2}px)`
+      line.style.width = `${lengthPx}px`
+      line.style.height = `${thicknessPx}px`
+      line.style.transform = `translate(${positive ? offset : -offset - lengthPx}px, ${-thicknessPx / 2}px)`
     }
   }
 
@@ -108,8 +114,9 @@ export function mountCrosshairView(parent: HTMLElement): CrosshairView {
         dot.style.width = `${size}px`
         dot.style.height = `${size}px`
         dot.style.background = color
+        dot.style.borderRadius = '50%'
         dot.style.boxShadow =
-          ot > 0 ? `0 0 0 ${ot}px ${OUTLINE_COLOR}` : 'none'
+          (ot > 0 ? `0 0 0 ${ot}px ${OUTLINE_COLOR}, ` : '') + `0 0 5px ${color}`
         dot.style.transform = `translate(${-size / 2}px, ${-size / 2}px)`
       }
     },
