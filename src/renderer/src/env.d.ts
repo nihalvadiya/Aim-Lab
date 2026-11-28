@@ -5,6 +5,8 @@ import type {
   StageRunIndexEntry,
   StageRunRecord
 } from '../../shared/runRecords'
+import type { AnalyzeParams, AnalyzeResult } from '../../analyst/runAnalyst'
+import type { CostTrackerState } from '../../analyst/costTracker'
 
 export {}
 
@@ -28,6 +30,19 @@ declare global {
         error: string | null
         needsReview: boolean
       }>
+      deleteAllData(): Promise<boolean>
+      // LLM analyst (M10 IPC, M11 first UI caller). The key itself never
+      // crosses this bridge: hasAnalystKey reports presence only.
+      hasAnalystKey(): Promise<boolean>
+      setAnalystKey(apiKey: string): Promise<boolean>
+      clearAnalystKey(): Promise<boolean>
+      getAnalystCostState(): Promise<CostTrackerState>
+      setAnalystCostCap(capUsd: number): Promise<CostTrackerState>
+      analyze(payload: Pick<AnalyzeParams, 'profile' | 'initialSummary' | 'offlineInput' | 'model'>): Promise<AnalyzeResult>
+      hasFinderKey(): Promise<boolean>
+      setFinderKey(apiKey: string): Promise<boolean>
+      clearFinderKey(): Promise<boolean>
+      runFinder(payload: { input: import('../../../core/sensFinder').FinderInput; model: string }): Promise<import('../../analyst/finderAnalyst').FinderAnalysis>
     }
   }
 }

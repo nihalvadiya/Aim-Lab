@@ -29,12 +29,16 @@ import * as THREE from 'three'
 import { H_FOV_DEG, vFovFromHFov } from '../../../core/sensitivity'
 import {
   EYE_HEIGHT_M,
-  HITBOX_CONFIG,
   distancePresetM,
-  headAngularSizeDeg,
   type DistancePreset
 } from '../../../core/hitboxes'
-import type { CrosshairConfig } from '../../../core/crosshair'
+import { DEFAULT_CROSSHAIR, type CrosshairConfig } from '../../../core/crosshair'
+import { placeMountedTarget, targetCenterHeightM } from '../../../core/placement'
+import {
+  targetAngularDiameterDeg,
+  targetHalfExtentM,
+  type TargetShape
+} from '../../../core/targets'
 import { trackingPositionM, type TrackingMotion } from '../../../core/tracking'
 import { InputLoop } from '../../../src/input/input-loop'
 import { OrientationState } from '../../../src/input/orientation'
@@ -47,9 +51,58 @@ import { BotMotion, MOVEMENT_CONFIG, MOVEMENT_PROFILE_IDS, type MovementProfileI
 import { classifyShot, classifyShotAt, createShotResult, type ShotResult, type ShotTarget } from '../../../src/sim/target'
 import { EventToFrameStats, FrameStats } from '../../../src/render/frame-stats'
 import { mountCrosshairView, type CrosshairView } from './crosshair-view'
+import { colorToInt, parseHexColor } from '../../../core/color'
+import { loadEnemyHex } from './enemyColor'
+import { loadRenderPrefs } from './renderPrefs'
+import { buildWeaponView, type WeaponView } from './weaponView'
+import { buildRangeEnvironment } from './rangeEnvironment'
+import { fitTargetXM, fitTargetYM, type FitPath } from '../../../core/trackingFit'
+import { createHitBurst } from './hitBurst'
+import { createSkinEnvironment, type SkinEnvironment } from './skinEnvironment'
+import { defaultSkin, findSkin } from './skinRegistry'
+import { loadSelectedSkinId, loadViewmodelPrefs } from './skinPrefs'
+import {
+  VIEWMODEL_POSITION,
+  VIEWMODEL_ROLL_DEG,
+  VIEWMODEL_SCALE,
+  VIEWMODEL_YAW_DEG,
+  viewmodelPlacement
+} from '../../../core/weaponModels'
 
 const HUD_UPDATE_MS = 250
 const POLLING_WARN_HZ = 800
+/**
+ * Sensitivity used before Stage 0 has been read. 1.0 is the raw "degrees per
+ * 0.07°" unit and feels wildly faster than any normal Valorant sensitivity;
+ * 0.35 is the app's documented Valorant-like fallback (same as the Range).
+ */
+const DEFAULT_SENS = 0.35
+
+const HITMARKER_COLORS = {
+  hit: '#5ad19a',
+  head: '#eab055',
+  miss: '#f06b6b'
+} as const
+
+/** Soft elliptical contact shadow that anchors a target to the floor. */
+function makeContactShadowTexture(): THREE.CanvasTexture {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (ctx !== null) {
+    const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+    gradient.addColorStop(0, 'rgba(0,0,0,0.62)')
+    gradient.addColorStop(0.55, 'rgba(0,0,0,0.26)')
+    gradient.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, size, size)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
 
 /**
  * One target as the viewport renders it. Coordinates are in the STAGE frame:
@@ -67,8 +120,10 @@ export interface StageTrialView {
   readonly spawnPitchDeg: number
   /** Distance to the target (m). */
   readonly distanceM: number
-  /** Stage target scale, multiplied by the global hitbox scale factor. */
+  /** Stage target scale, multiplied by the global scale factor. */
   readonly targetScale: number
+  /** Solid primitive to render (sphere or box). Defaults to a sphere. */
+  readonly targetShape?: TargetShape
 }
 
 /**
@@ -97,8 +152,16 @@ export interface TrackingTrialView {
   readonly targetScale: number
   /** Head-centre pitch at this distance; the crosshair resets here. */
   readonly targetPitchDeg: number
+  /** Solid primitive to render (sphere or box). Defaults to a sphere. */
+  readonly targetShape?: TargetShape
   readonly startTMs: number
   readonly endTMs: number
+  /**
+   * Track fit: a 2D Lissajous path (left/right AND up/down). When present the
+   * target is positioned by core/trackingFit's fitTargetXM/fitTargetYM — the
+   * exact functions the fit scores against — and `motion` is ignored.
+   */
+  readonly fitPath?: FitPath
 }
 
 export interface TrackingTrialHooks {
@@ -116,6 +179,8 @@ export interface CombatTargetView {
   readonly pitchOffsetDeg: number
   readonly distanceM: number
   readonly scale: number
+  /** Solid primitive to render (sphere or box). Defaults to a sphere. */
+  readonly targetShape?: TargetShape
   /** Stage 6/7: hidden until this much time has passed from the trial start. */
   readonly appearDelayMs?: number
 }
@@ -175,10 +240,16 @@ export interface ViewportHandle {
   flushToWorker(): void
   /** Apply a crosshair config (B5.1 editor). */
   setCrosshair(config: CrosshairConfig): void
+  /** Show/hide the diagnostic stats overlay (dedicated flows draw their own HUD). */
+  setHudVisible(visible: boolean): void
+  /** Free-play hit burst on confirmed hits (cosmetic; default off). */
+  setHitEffects(enabled: boolean): void
   /** Select a target distance preset (B5.2: close/mid/far). */
   setDistancePreset(preset: DistancePreset): void
   /** Select a movement profile (B5.2). */
   setMovementProfile(profile: MovementProfileId): void
+  /** Apply the calibrated enemy colour (B10.3 tool), as 0xRRGGBB. */
+  setEnemyColor(hex: number): void
   /**
    * Place the stage target (Stage 1/2) and reset the crosshair to the spawn
    * view. Pass null to end the trial and HIDE the bot: between trials no
@@ -209,22 +280,62 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   canvas.style.width = '100%'
   canvas.style.height = '100%'
   canvas.style.display = 'block'
-  const context = canvas.getContext('webgl2', { desynchronized: true, antialias: true })
+  const context = canvas.getContext('webgl2', { desynchronized: true, antialias: loadRenderPrefs().msaa })
   const renderer = new THREE.WebGLRenderer({ canvas, context: context ?? undefined })
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x0a0d12)
+  scene.background = new THREE.Color(0x0e0f11)
   const camera = new THREE.PerspectiveCamera(70.53, 1, 0.1, 1000)
   camera.rotation.order = 'YXZ'
   // The stage frame puts the eye at 1.65 m above the floor; free-play uses
   // the same eye height so the bot's feet are on the floor in both modes.
   camera.position.set(0, EYE_HEIGHT_M, 0)
 
+  // Viewmodel (section 11). Render-only and static: built once at mount from the saved
+  // preference, parented to the camera so it needs no per-frame work, never animated here
+  // (10.4 #3: no animation during active trials). Hit detection is analytic (src/rt) and never
+  // reads the scene, so this cannot affect it; a source-guard test pins that nothing on the
+  // hit/sim path imports this code. Other scene materials are unlit, so the lights below
+  // only ever shade the viewmodel.
+  scene.add(camera)
+  // The training hall (lights, PBR surfaces, fog, environment map) is one
+  // shared module so the live viewport and the menu backdrop are the same
+  // world. Render-only: the analytic hit path never reads the scene.
+  const environment = buildRangeEnvironment(scene, renderer)
+  // Free-play hit burst (opt-in via setHitEffects; measurement stages keep it off).
+  const hitBurst = createHitBurst(scene, { hit: 0x5ad19a, precision: 0xeab055 })
+  let hitEffects = false
+
+  let viewmodel: WeaponView | null = null
+  let viewmodelEnvironment: SkinEnvironment | null = null
+  const viewmodelPrefs = loadViewmodelPrefs()
+  const viewmodelSpot = viewmodelPlacement(viewmodelPrefs.mode)
+  if (viewmodelSpot.visible) {
+    // Built once here, never touched per frame; lets metallic skins reflect something.
+    viewmodelEnvironment = createSkinEnvironment(renderer)
+    viewmodelEnvironment.apply(scene, 0.45)
+    const skin = findSkin(viewmodelPrefs.weapon, loadSelectedSkinId(viewmodelPrefs.weapon) ?? '') ?? defaultSkin(viewmodelPrefs.weapon)
+    viewmodel = buildWeaponView(viewmodelPrefs.weapon, skin)
+    viewmodel.group.position.set(VIEWMODEL_POSITION[0], VIEWMODEL_POSITION[1], VIEWMODEL_POSITION[2])
+    viewmodel.group.scale.setScalar(VIEWMODEL_SCALE * viewmodelSpot.scale)
+    // A held rifle is never perfectly parallel to the view: a few degrees of
+    // inward yaw and roll let the receiver and handguard read as separate
+    // planes instead of one flat slab, without moving the muzzle across the
+    // crosshair.
+    viewmodel.group.rotation.set(
+      (1 * Math.PI) / 180,
+      (VIEWMODEL_YAW_DEG * Math.PI) / 180,
+      (VIEWMODEL_ROLL_DEG * Math.PI) / 180
+    )
+    if (viewmodelSpot.opacity < 1) viewmodel.setOpacity(viewmodelSpot.opacity)
+    camera.add(viewmodel.group)
+  }
+
   // --- loop state ---
   const state = new OrientationState()
   const buffer = new OrientationRingBuffer(8192)
   const frames = new FrameStats()
   const eventToFrame = new EventToFrameStats()
-  const loop = new InputLoop(state, buffer, 1)
+  const loop = new InputLoop(state, buffer, DEFAULT_SENS)
   const snapshot: OrientationSnapshot = { t: 0, yawDeg: 0, pitchDeg: 0 }
   const shot: ShotEvent = { t: 0, yawDeg: 0, pitchDeg: 0, dirX: 0, dirY: 0, dirZ: 0 }
   // B5.4 sensor guard + B5.2 target state + §7 shot result (all preallocated).
@@ -235,6 +346,8 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   let movementProfile: MovementProfileId = 'stationary'
   let lastShotSummary = 'no shots yet'
   let shotFlashUntil = 0
+  // Enemy base colour: the player's calibrated value (B10.3 tool), else the approximate red.
+  let enemyHex = colorToInt(parseHexColor(loadEnemyHex()))
   // Stage mode (M7): the target currently on screen, the session callbacks,
   // and the preallocated classifier target derived from the trial.
   let stageTrial: StageTrialView | null = null
@@ -265,22 +378,108 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     stopped: true,
     playerSpeedMps: 0
   }
-  const combatShotTarget = {
-    headCenterXM: 0,
-    headCenterYM: 0,
-    headCenterZM: -distanceM,
-    scale: HITBOX_CONFIG.scaleFactor
-  } satisfies ShotTarget
+  const combatShotTarget: ShotTarget = {
+    shape: 'sphere',
+    centerXM: 0,
+    centerYM: 0,
+    centerZM: -distanceM,
+    halfExtentM: targetHalfExtentM(1)
+  }
   let baseFovDeg = 70.53
-  const stageShotTarget = {
-    headCenterXM: 0,
-    headCenterYM: 0,
-    headCenterZM: -distanceM,
-    scale: HITBOX_CONFIG.scaleFactor
-  } satisfies ShotTarget
-  const DEG = Math.PI / 180
-  // B5.1 crosshair as a fixed screen-centre HUD element.
+  const stageShotTarget: ShotTarget = {
+    shape: 'sphere',
+    centerXM: 0,
+    centerYM: 0,
+    centerZM: -distanceM,
+    halfExtentM: targetHalfExtentM(1)
+  }
+  // B5.1 crosshair as a fixed screen-centre HUD element. Always start from
+  // the editable default: without an initial update() every line keeps a
+  // zero size and the crosshair is invisible (the measurement stages do not
+  // pass a config of their own). App/Range override it with the user's
+  // editor config where they own one.
   const crosshairView: CrosshairView = mountCrosshairView(container)
+  crosshairView.update(DEFAULT_CROSSHAIR)
+
+  // The same fallback-then-Stage-0 rule the free-play views use, applied here
+  // so every stage screen (tracking, switching, peeking, A/B) aims at the
+  // player's real sensitivity instead of the raw 1.0 default. A caller that
+  // sets its own sensitivity (Stage 9 swaps baseline/candidate per block)
+  // must win: the load resolves asynchronously and would otherwise overwrite
+  // a blind A/B condition mid-run.
+  let sensExplicitlySet = false
+  void window.aimlab
+    .loadStage0()
+    .then((result) => {
+      const payload = result.payload as { profile?: { currentValorantSens?: unknown } } | null
+      const value = payload?.profile?.currentValorantSens
+      if (!sensExplicitlySet && typeof value === 'number' && Number.isFinite(value) && value > 0) loop.sens = value
+    })
+    .catch(() => undefined)
+
+  // --- hitmarker (DOM overlay) ---------------------------------------------
+  // A hit flashes a bright X, a headshot a gold X, a miss a red centre dot.
+  // It is timestamp/animation driven, never per-frame work.
+  const hitmarker = document.createElement('div')
+  hitmarker.style.position = 'absolute'
+  hitmarker.style.left = '50%'
+  hitmarker.style.top = '50%'
+  hitmarker.style.width = '0'
+  hitmarker.style.height = '0'
+  hitmarker.style.pointerEvents = 'none'
+  hitmarker.style.zIndex = '0'
+  hitmarker.style.opacity = '0'
+  hitmarker.style.transform = 'translate(-50%, -50%)'
+  const hitmarkerLineA = document.createElement('div')
+  const hitmarkerLineB = document.createElement('div')
+  for (const line of [hitmarkerLineA, hitmarkerLineB]) {
+    line.style.position = 'absolute'
+    line.style.left = '-13px'
+    line.style.top = '-1px'
+    line.style.width = '26px'
+    line.style.height = '2px'
+    line.style.borderRadius = '1px'
+    hitmarker.appendChild(line)
+  }
+  hitmarkerLineA.style.transform = 'rotate(45deg)'
+  hitmarkerLineB.style.transform = 'rotate(-45deg)'
+  const hitmarkerDot = document.createElement('div')
+  hitmarkerDot.style.position = 'absolute'
+  hitmarkerDot.style.left = '-3px'
+  hitmarkerDot.style.top = '-3px'
+  hitmarkerDot.style.width = '6px'
+  hitmarkerDot.style.height = '6px'
+  hitmarkerDot.style.borderRadius = '50%'
+  hitmarker.appendChild(hitmarkerDot)
+  let hitmarkerAnimation: Animation | null = null
+
+  function flashHitmarker(kind: 'hit' | 'head' | 'miss'): void {
+    const color = HITMARKER_COLORS[kind]
+    const miss = kind === 'miss'
+    hitmarkerLineA.style.display = miss ? 'none' : 'block'
+    hitmarkerLineB.style.display = miss ? 'none' : 'block'
+    hitmarkerDot.style.display = miss ? 'block' : 'none'
+    hitmarkerLineA.style.background = color
+    hitmarkerLineB.style.background = color
+    hitmarkerDot.style.background = color
+    hitmarkerAnimation?.cancel()
+    hitmarkerAnimation = hitmarker.animate(
+      [
+        { opacity: 1, transform: 'translate(-50%, -50%) scale(1.25)' },
+        { opacity: 0, transform: 'translate(-50%, -50%) scale(0.85)' }
+      ],
+      { duration: miss ? 130 : 190, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+    )
+  }
+
+  // Soft lens vignette: focuses the eye on the centre without touching input.
+  const vignette = document.createElement('div')
+  vignette.style.position = 'absolute'
+  vignette.style.inset = '0'
+  vignette.style.pointerEvents = 'none'
+  vignette.style.zIndex = '0'
+  vignette.style.background =
+    'radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(6,7,8,0.45) 100%)'
   // Preallocated per-event holder for the DOM glue (no per-event allocation).
   const rawSample: {
     timeStamp: number
@@ -297,57 +496,113 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   // --- telemetry worker (B2 threading: serialization + stats off-thread) ---
   const worker = new Worker(new URL('./worker/telemetry.worker.ts', import.meta.url), { type: 'module' })
 
-  // --- scene (B5.1): neutral, high-contrast training room ---
-  // Grey floor + white backdrop wall behind the bot for maximum contrast.
-  const room = new THREE.Group()
-  const floorMat = new THREE.MeshBasicMaterial({ color: 0x2a2e35 })
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(80, 0.1, 200), floorMat)
-  floor.position.set(0, -0.05, -80)
-  const wallMat = new THREE.MeshBasicMaterial({ color: 0xb8bec8 })
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(80, 12, 0.2), wallMat)
-  wall.position.set(0, 6, -160)
-  room.add(floor, wall)
-  scene.add(room)
+  // Target-owned GPU resources (geometry, shadow texture), freed on dispose.
+  const rangeDisposables: Array<{ dispose(): void }> = []
 
-  // --- bot (B5.2): meshes match the analytic hitboxes in hitboxes.json ---
-  // Children are built at the unscaled config dimensions and the whole
-  // group is uniformly scaled by `scaleFactor` about the bot origin (its
-  // feet) — exactly the transform the shot classifier applies (src/sim/
-  // target.ts), so the visible volume and the analytic volume agree at
-  // any scale factor (B15 correctness).
-  const headCfg = HITBOX_CONFIG.bot.head
-  const ubCfg = HITBOX_CONFIG.bot.upperBody
-  const legsCfg = HITBOX_CONFIG.bot.legs
-  function makeBot(material: THREE.Material): THREE.Group {
+  const contactShadowTexture = makeContactShadowTexture()
+  rangeDisposables.push(contactShadowTexture)
+
+  // --- targets (B5.2): one solid primitive per target, at head height ---
+  // Unit geometry: sphere radius 1, box half-edge 1. The group's origin is the
+  // stand's foot on the floor; layoutTarget() scales the body by the target's
+  // half-extent R and lifts its centre to targetCenterHeightM() — the exact
+  // height `placeMountedTarget` and the shot classifier use (B15 correctness).
+  // A slim, non-scoring stand runs from the floor to the body so nothing floats.
+  const targetSphereGeo = new THREE.SphereGeometry(1, 40, 26)
+  const targetBoxGeo = new THREE.BoxGeometry(2, 2, 2)
+  // One solid body per target: no secondary core marker. The precision core is
+  // a scoring region, not a painted ring — drawing it read as a doughnut on a
+  // sphere and a dot on a cube, which made both primitives look unfinished.
+  const targetShadowMat = new THREE.MeshBasicMaterial({
+    map: contactShadowTexture,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false
+  })
+  const targetShadowGeo = new THREE.PlaneGeometry(1, 1)
+  // Stand: brushed graphite post + a low base plate. Cosmetic only.
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.38, metalness: 0.65 })
+  const standGeo = new THREE.CylinderGeometry(1, 1, 1, 12)
+  const baseGeo = new THREE.CylinderGeometry(1, 1.15, 1, 24)
+  rangeDisposables.push(targetSphereGeo, targetBoxGeo, targetShadowMat, targetShadowGeo, standMat, standGeo, baseGeo)
+  const STAND_RADIUS_M = 0.011
+  const BASE_RADIUS_M = 0.085
+  const BASE_HEIGHT_M = 0.014
+
+  interface TargetView {
+    readonly group: THREE.Group
+    readonly sphere: THREE.Mesh
+    readonly box: THREE.Mesh
+    readonly stand: THREE.Mesh
+    readonly shadow: THREE.Mesh
+  }
+
+  function makeTarget(bodyMaterial: THREE.MeshStandardMaterial): TargetView {
+    const sphere = new THREE.Mesh(targetSphereGeo, bodyMaterial)
+    const box = new THREE.Mesh(targetBoxGeo, bodyMaterial)
+    const stand = new THREE.Mesh(standGeo, standMat)
+    const base = new THREE.Mesh(baseGeo, standMat)
+    base.scale.set(BASE_RADIUS_M, BASE_HEIGHT_M, BASE_RADIUS_M)
+    base.position.y = BASE_HEIGHT_M / 2
+    // Contact shadow: a soft ellipse on the floor around the stand's foot.
+    const shadow = new THREE.Mesh(targetShadowGeo, targetShadowMat)
+    shadow.rotation.x = -Math.PI / 2
+    shadow.position.y = 0.004
+    shadow.scale.setScalar(0.42)
     const group = new THREE.Group()
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(headCfg.radiusM, 24, 16), material)
-    headMesh.position.y = headCfg.centerYM
-    const ubMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(ubCfg.widthM, ubCfg.yMaxM - ubCfg.yMinM, ubCfg.depthM),
-      material
-    )
-    ubMesh.position.y = (ubCfg.yMinM + ubCfg.yMaxM) / 2
-    const legsMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(legsCfg.widthM, legsCfg.yMaxM - legsCfg.yMinM, legsCfg.depthM),
-      material
-    )
-    legsMesh.position.y = (legsCfg.yMinM + legsCfg.yMaxM) / 2
-    group.add(legsMesh, ubMesh, headMesh)
-    group.scale.setScalar(HITBOX_CONFIG.scaleFactor)
+    group.add(shadow, base, stand, sphere, box)
     group.visible = false
     scene.add(group)
-    return group
+    return { group, sphere, box, stand, shadow }
   }
-  const botBodyMat = new THREE.MeshBasicMaterial({ color: 0xd64545 }) // approximate enemy red (B10.3 replaces it)
-  const combatBotMaterials = [
-    botBodyMat,
-    new THREE.MeshBasicMaterial({ color: 0xd64545 }),
-    new THREE.MeshBasicMaterial({ color: 0xd64545 })
-  ]
-  // Stage 5–8 engagements show up to three bots. Each owns its material so
+
+  /**
+   * Size the body and its stand for a half-extent R. The body centre goes to
+   * targetCenterHeightM() — the same value placeMountedTarget() reports — so
+   * the drawn target and the analytic hit volume coincide; the stand fills the
+   * gap from the floor to the body's underside. Cold path (per spawn).
+   */
+  function layoutTarget(view: TargetView, halfExtentM: number, centerOffsetYM = 0): void {
+    const centerY = targetCenterHeightM() + centerOffsetYM
+    view.sphere.scale.setScalar(halfExtentM)
+    view.sphere.position.y = centerY
+    view.box.scale.setScalar(halfExtentM)
+    view.box.position.y = centerY
+    const standH = Math.max(0, centerY - halfExtentM)
+    view.stand.scale.set(STAND_RADIUS_M, standH, STAND_RADIUS_M)
+    view.stand.position.y = standH / 2
+  }
+
+  /** Show the single solid primitive selected for this trial. */
+  function applyTargetShape(view: TargetView, shape: TargetShape): void {
+    view.sphere.visible = shape === 'sphere'
+    view.box.visible = shape === 'box'
+  }
+
+  // Targets are the only thing the eye must track. A solid, flat-shaded body
+  // with no emissive lift: at these ranges (10–40 m) the fill stays legible
+  // against the fog without turning into a glowing object that fights the
+  // palette. The contact shadow anchors it to the floor.
+  function makeBotMaterial(): THREE.MeshStandardMaterial {
+    return new THREE.MeshStandardMaterial({
+      color: enemyHex,
+      roughness: 0.55,
+      metalness: 0.02
+    })
+  }
+  const botBodyMat = makeBotMaterial()
+  const combatBotMaterials = [botBodyMat, makeBotMaterial(), makeBotMaterial()]
+  // Stage 5–8 engagements show up to three targets. Each owns its material so
   // only the active target can be highlighted.
-  const combatBots = combatBotMaterials.map((material) => makeBot(material))
-  const bot = combatBots[0] as THREE.Group
+  const combatTargets = combatBotMaterials.map((material) => makeTarget(material))
+  const combatBots = combatTargets.map((view) => view.group)
+  const botView = combatTargets[0] as TargetView
+  const bot = botView.group
+  applyTargetShape(botView, 'sphere')
+
+  function tintBot(material: THREE.MeshStandardMaterial, hex: number): void {
+    material.color.setHex(hex)
+  }
 
 
   // --- debug HUD (design tokens applied at the UI milestone) ---
@@ -356,11 +611,32 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   hud.style.top = '8px'
   hud.style.left = '8px'
   hud.style.margin = '0'
-  hud.style.font = '12px monospace'
-  hud.style.color = '#98a3b3'
+  hud.style.font = '11px "JetBrains Mono", monospace'
+  hud.style.color = '#a4a7ae'
   hud.style.pointerEvents = 'none'
   hud.style.whiteSpace = 'pre'
   hud.style.zIndex = '2'
+
+  // E9: the FOV model is only verified at 16:9, and the warning must stay
+  // visible even when the diagnostic HUD is hidden in a played flow. A small
+  // fixed badge carries it independently of the HUD.
+  const aspectBadge = document.createElement('div')
+  aspectBadge.textContent = 'FOV model unverified at this aspect ratio (E9)'
+  aspectBadge.style.position = 'absolute'
+  // Anchored clear of the played-mode HUD: the top-left corner belongs to the
+  // Range brand pill, so the diagnostic sits above the bottom rail instead.
+  aspectBadge.style.bottom = '132px'
+  aspectBadge.style.left = '28px'
+  aspectBadge.style.display = 'none'
+  aspectBadge.style.padding = '3px 9px'
+  aspectBadge.style.background = 'rgba(12, 13, 15, 0.8)'
+  aspectBadge.style.border = '1px solid rgba(234, 176, 85, 0.5)'
+  aspectBadge.style.borderRadius = '3px'
+  aspectBadge.style.color = '#eab055'
+  aspectBadge.style.font = '11px "IBM Plex Sans", system-ui, sans-serif'
+  aspectBadge.style.pointerEvents = 'none'
+  aspectBadge.style.zIndex = '3'
+  container.appendChild(aspectBadge)
 
   // --- blocking panel holder (filled only on NotSupportedError, E8) ---
   const panel = document.createElement('div')
@@ -369,7 +645,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   panel.style.display = 'none'
   panel.style.alignItems = 'center'
   panel.style.justifyContent = 'center'
-  panel.style.background = 'rgba(10, 13, 18, 0.92)'
+  panel.style.background = 'rgba(12, 13, 15, 0.95)'
   panel.style.zIndex = '3'
 
   let inputMode: InputMode = 'unknown'
@@ -377,6 +653,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   let lastFrameT = 0
   let lastHudT = 0
   let locked = false
+  let hudVisible = true
   let rafId = 0
   // E9: FOV behaviour at non-16:9 aspects is unverified; the flag must be
   // visible while the viewport runs at such an aspect.
@@ -386,7 +663,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     panel.textContent = ''
     const box = document.createElement('div')
     box.style.font = '13px monospace'
-    box.style.color = '#e8ecf2'
+    box.style.color = '#ececee'
     box.style.maxWidth = '560px'
     for (const line of RAW_INPUT_WARNING) {
       const p = document.createElement('div')
@@ -476,17 +753,30 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       // Stage mode: classify against the exact target the plan placed, then
       // hand the trial to the session controller.
       classifyShotAt(shot, stageShotTarget, shotResult)
-      shotFlashUntil = performance.now() + 120
-      botBodyMat.color.setHex(0xffcc33)
+      // Cosmetic, after scoring: the burst reads the classified result, never feeds it.
+      if (hitEffects && shotResult.hit) {
+        hitBurst.trigger(
+          stageShotTarget.centerXM,
+          stageShotTarget.centerYM + EYE_HEIGHT_M,
+          stageShotTarget.centerZM,
+          stageShotTarget.halfExtentM,
+          shotResult.headshot,
+          performance.now()
+        )
+      }
+      shotFlashUntil = performance.now() + 60
+      tintBot(botBodyMat, 0xd9a441)
+      flashHitmarker(shotResult.headshot ? 'head' : shotResult.hit ? 'hit' : 'miss')
       stageHooks?.onShot(shot, shotResult)
       return
     }
     classifyShot(shot, motion.xM, distanceM, shotResult)
+    flashHitmarker(shotResult.headshot ? 'head' : shotResult.hit ? 'hit' : 'miss')
     lastShotSummary = shotResult.hit
       ? `${shotResult.part} hit  errX ${shotResult.errorDegX.toFixed(3)}° (${shotResult.errorHeadRadiiX.toFixed(2)} r)  errY ${shotResult.errorDegY.toFixed(3)}° (${shotResult.errorHeadRadiiY.toFixed(2)} r)`
       : `miss  errX ${shotResult.errorDegX.toFixed(3)}° (${shotResult.errorHeadRadiiX.toFixed(2)} r)  errY ${shotResult.errorDegY.toFixed(3)}° (${shotResult.errorHeadRadiiY.toFixed(2)} r)`
-    shotFlashUntil = performance.now() + 120
-    botBodyMat.color.setHex(0xffcc33)
+    shotFlashUntil = performance.now() + 60
+    tintBot(botBodyMat, 0xd9a441)
   }
 
   // Every applied sample goes to the session only while a stage trial is on
@@ -600,15 +890,14 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
           continue
         }
         const coords = combatCoords(target)
-        const s = HITBOX_CONFIG.scaleFactor * target.scale
-        combatBot.scale.setScalar(s)
-        combatBot.position.set(
-          coords.x,
-          EYE_HEIGHT_M + coords.headRelY - headCfg.centerYM * s,
-          coords.z
-        )
+        applyTargetShape(combatTargets[i] as TargetView, target.targetShape ?? 'sphere')
+        layoutTarget(combatTargets[i] as TargetView, coords.halfExtentM)
+        // The group origin is the ground contact point: the lowest point stays
+        // on y = 0 at every scale, so a peek/strafe target can never hover.
+        combatBot.position.set(coords.x, 0, coords.z)
         combatBot.visible = true
-        combatBotMaterials[i]?.color.setHex(target.id === combatActiveId ? 0xffcc33 : 0xd64545)
+        const material = combatBotMaterials[i]
+        if (material !== undefined) tintBot(material, target.id === combatActiveId ? 0xd9a441 : enemyHex)
       }
     } else {
       if (camera.fov !== baseFovDeg) {
@@ -620,30 +909,37 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       // Stage 3: the bot follows the same pure triangle wave the metrics use,
       // evaluated at the frame's timestamp (late latch).
       const elapsed = Math.max(0, now - trackingTrial.startTMs)
-      const x = trackingPositionM(
-        elapsed,
-        trackingTrial.speedMps,
-        trackingTrial.halfWidthM,
-        trackingTrial.motion
-      )
+      const path = trackingTrial.fitPath
+      const x =
+        path !== undefined
+          ? fitTargetXM(elapsed, path)
+          : trackingPositionM(elapsed, trackingTrial.speedMps, trackingTrial.halfWidthM, trackingTrial.motion)
       bot.position.set(x, 0, -trackingTrial.distanceM)
-      bot.scale.setScalar(HITBOX_CONFIG.scaleFactor * trackingTrial.targetScale)
+      layoutTarget(
+        botView,
+        targetHalfExtentM(trackingTrial.targetScale),
+        path !== undefined ? fitTargetYM(elapsed, path) : 0
+      )
       bot.visible = true
     } else if (stageTrial === null) {
-      // Free-play bot motion is deterministic and allocation-free; advance
+      // Free-play target motion is deterministic and allocation-free; advance
       // then place. In stage mode the target is static and already placed.
       motion.advanceTo(now)
+      applyTargetShape(botView, 'sphere')
+      layoutTarget(botView, targetHalfExtentM(1))
       bot.position.set(motion.xM, 0, -distanceM)
     }
     if (shotFlashUntil !== 0 && now >= shotFlashUntil) {
       shotFlashUntil = 0
-      botBodyMat.color.setHex(0xd64545)
+      tintBot(botBodyMat, enemyHex)
     }
+    environment.update(now)
+    hitBurst.update(now, camera)
     renderer.render(scene, camera)
     if (lastFrameT !== 0) frames.recordFrame(now - lastFrameT)
     lastFrameT = now
 
-    if (now - lastHudT >= HUD_UPDATE_MS) {
+    if (hudVisible && now - lastHudT >= HUD_UPDATE_MS) {
       lastHudT = now
       const refresh = frames.size > 0 ? frames.refreshHzEstimate() : 0
       const eps = loop.observedEventsPerSecond
@@ -653,7 +949,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
         `input ${eps.toFixed(0)} events/s${eps > 0 && eps < POLLING_WARN_HZ ? '  WARN < 800 Hz' : ''}`,
         `input→frame p50 ${eventToFrame.size > 0 ? eventToFrame.percentileMs(0.5).toFixed(2) : '—'} ms (software latency only)`,
         `inputMode ${inputMode}`,
-        `distance ${distanceM.toFixed(1)} m   head ⌀ ${headAngularSizeDeg(distanceM).toFixed(3)}°`,
+        `distance ${distanceM.toFixed(1)} m   target ⌀ ${targetAngularDiameterDeg(targetHalfExtentM(1), distanceM).toFixed(3)}°`,
         `movement ${movementProfile}`,
         `last shot: ${lastShotSummary}`
       ]
@@ -679,8 +975,15 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
   }
 
   // --- mount ---
-  container.style.position = 'relative'
+  // Only supply positioning when the host left it static. Writing
+  // `position: relative` unconditionally used to override a host's
+  // `position: absolute; inset: 0` — the Range canvas then kept its intrinsic
+  // height (640 px in a 900 px window) and the scene was clipped instead of
+  // filling the screen.
+  if (window.getComputedStyle(container).position === 'static') container.style.position = 'relative'
   container.appendChild(canvas)
+  container.appendChild(vignette)
+  container.appendChild(hitmarker)
   container.appendChild(hud)
   container.appendChild(panel)
   running = true
@@ -697,27 +1000,34 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     aspectIsVerified169 = Math.abs(w / h - 16 / 9) < 0.01
+    aspectBadge.style.display = aspectIsVerified169 ? 'none' : 'block'
   }
   resize()
   const resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(container)
 
   /**
-   * Place the bot at the plan's target angles. The head centre is
-   * `distanceM * tan(pitch)` above the eye line and `distanceM` away on the
-   * yaw heading; the bot group's origin is its feet, so it is shifted down
-   * by the scaled head height. With the spawn pitch this puts the feet
-   * exactly on the floor; the plan's small pitch jitter lifts the target by
-   * at most a few centimetres at stage distances (the literal "small random
-   * pitch offset" the spec asks for).
+   * Place a combat target on the floor. The centre is derived from the
+   * grounded geometry (`placeMountedTarget`) rather than from an
+   * independently supplied pitch, so a scaled target can never float or sink.
+   * `playerX` shifts the target laterally for the Stage 6 strafe.
    */
-  function combatCoords(target: CombatTargetView): { x: number; z: number; headRelY: number } {
-    const yaw = target.yawOffsetDeg * DEG
-    const pitch = target.pitchOffsetDeg * DEG
+  function combatCoords(target: CombatTargetView): {
+    x: number
+    z: number
+    centerRelY: number
+    halfExtentM: number
+  } {
+    const placement = placeMountedTarget({
+      yawDeg: target.yawOffsetDeg,
+      distanceM: target.distanceM,
+      targetScale: target.scale
+    })
     return {
-      x: target.distanceM * Math.sin(yaw) - playerX,
-      z: -target.distanceM * Math.cos(yaw),
-      headRelY: target.distanceM * Math.tan(pitch)
+      x: placement.centerRelXM - playerX,
+      z: placement.centerRelZM,
+      centerRelY: placement.centerRelYM,
+      halfExtentM: placement.halfExtentM
     }
   }
 
@@ -728,6 +1038,12 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
 
   /** Advance the simplified lateral strafe to `now` (Stage 6 stop timing). */
   function advancePlayer(now: number): void {
+    // Called from both the rAF clock and mouse-event timestamps. An event can
+    // be stamped before the frame that already integrated past it; rewinding
+    // `playerLastMs` to it made the next frame integrate that interval twice
+    // (the strafe drifted farther and stopped later than the stop model says).
+    // The clock only moves forward; an older stamp reads the current state.
+    if (playerLastMs !== 0 && now <= playerLastMs) return
     if (playerLastMs !== 0) {
       const dt = Math.min(Math.max(0, now - playerLastMs), 50)
       const speed = MOVEMENT_CONFIG.speeds.runWithRifleMs
@@ -758,11 +1074,11 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     combatMeta.scopeHeldMs = combatMeta.scoped ? Math.max(0, now - scopeStartMs) : 0
     if (target === null) return
     const coords = combatCoords(target)
-    const s = HITBOX_CONFIG.scaleFactor * target.scale
-    combatShotTarget.headCenterXM = coords.x
-    combatShotTarget.headCenterYM = coords.headRelY
-    combatShotTarget.headCenterZM = coords.z
-    combatShotTarget.scale = s
+    combatShotTarget.shape = target.targetShape ?? 'sphere'
+    combatShotTarget.centerXM = coords.x
+    combatShotTarget.centerYM = coords.centerRelY
+    combatShotTarget.centerZM = coords.z
+    combatShotTarget.halfExtentM = coords.halfExtentM
   }
 
   function fireCombat(ev: MouseEvent): void {
@@ -783,9 +1099,10 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     } else {
       classifyShotAt(shot, combatShotTarget, shotResult)
     }
-    shotFlashUntil = performance.now() + 120
+    shotFlashUntil = performance.now() + 60
+    flashHitmarker(shotResult.headshot ? 'head' : shotResult.hit ? 'hit' : 'miss')
     const activeIndex = Math.max(0, trial.targets.findIndex((target) => target.id === combatActiveId))
-    combatBotMaterials[activeIndex]?.color.setHex(0xffcc33)
+    combatBotMaterials[activeIndex]?.color.setHex(0xd9a441)
     combatHooks?.onShot(shot, shotResult, combatMeta)
     if (shotResult.hit && activeTarget !== null) {
       combatHitIds.add(activeTarget.id)
@@ -799,6 +1116,14 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     if (!Number.isFinite(trial.targetYawDeg) || !Number.isFinite(trial.targetPitchDeg)) {
       throw new RangeError('stage trial angles must be finite numbers')
     }
+    // NOTE: `targetPitchDeg` is validated but deliberately NOT used as an
+    // independent placement input. A grounded target's centre height is fixed
+    // by its half-extent, so feeding a free pitch through `distance * tan(pitch)`
+    // either lifted it off the floor or pushed the whole volume below the
+    // opaque floor plane (invisible and unshootable). The grounded geometry is
+    // the single source of truth; the plan's pitch jitter lives in the spawn
+    // angle instead (StageSession / RangeFlow), so the crosshair starts offset
+    // while the target stays exactly on the floor.
     if (!Number.isFinite(trial.spawnYawDeg) || !Number.isFinite(trial.spawnPitchDeg)) {
       throw new RangeError('stage spawn angles must be finite numbers')
     }
@@ -808,18 +1133,19 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     if (!Number.isFinite(trial.targetScale) || trial.targetScale <= 0) {
       throw new RangeError('stage target scale must be a positive finite number')
     }
-    const s = HITBOX_CONFIG.scaleFactor * trial.targetScale
-    const yaw = trial.targetYawDeg * DEG
-    const pitch = trial.targetPitchDeg * DEG
-    const x = trial.distanceM * Math.sin(yaw)
-    const z = -trial.distanceM * Math.cos(yaw)
-    const headRelY = trial.distanceM * Math.tan(pitch)
-    stageShotTarget.headCenterXM = x
-    stageShotTarget.headCenterYM = headRelY
-    stageShotTarget.headCenterZM = z
-    stageShotTarget.scale = s
-    bot.scale.setScalar(s)
-    bot.position.set(x, EYE_HEIGHT_M + headRelY - headCfg.centerYM * s, z)
+    const placement = placeMountedTarget({
+      yawDeg: trial.targetYawDeg,
+      distanceM: trial.distanceM,
+      targetScale: trial.targetScale
+    })
+    stageShotTarget.shape = trial.targetShape ?? 'sphere'
+    stageShotTarget.centerXM = placement.centerRelXM
+    stageShotTarget.centerYM = placement.centerRelYM
+    stageShotTarget.centerZM = placement.centerRelZM
+    stageShotTarget.halfExtentM = placement.halfExtentM
+    applyTargetShape(botView, stageShotTarget.shape)
+    layoutTarget(botView, placement.halfExtentM)
+    bot.position.set(placement.centerRelXM, 0, placement.centerRelZM)
     // Crosshair reset: the target is defined relative to the spawn view.
     state.yawDeg = trial.spawnYawDeg
     state.pitchDeg = trial.spawnPitchDeg
@@ -840,15 +1166,25 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       if (document.pointerLockElement === canvas) document.exitPointerLock()
       worker.terminate()
       crosshairView.dispose()
+      hitmarkerAnimation?.cancel()
+      hitmarker.remove()
+      vignette.remove()
+      for (const disposable of rangeDisposables) disposable.dispose()
+      viewmodel?.dispose()
+      viewmodelEnvironment?.dispose()
+      environment.dispose()
+      hitBurst.dispose()
       renderer.dispose()
       canvas.remove()
       hud.remove()
+      aspectBadge.remove()
       panel.remove()
     },
     getInputMode(): InputMode {
       return inputMode
     },
     setSens(sens: number): void {
+      sensExplicitlySet = true
       loop.sens = sens
     },
     enterRawLock,
@@ -859,8 +1195,20 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
     setCrosshair(config: CrosshairConfig): void {
       crosshairView.update(config)
     },
+    setHitEffects(enabled: boolean): void {
+      hitEffects = enabled
+    },
+    setHudVisible(visible: boolean): void {
+      hudVisible = visible
+      hud.style.display = visible ? 'block' : 'none'
+    },
     setDistancePreset(preset: DistancePreset): void {
       distanceM = distancePresetM(preset)
+    },
+    setEnemyColor(hex: number): void {
+      if (!Number.isInteger(hex) || hex < 0 || hex > 0xffffff) throw new RangeError('enemy colour must be 0xRRGGBB')
+      enemyHex = hex
+      for (const m of combatBotMaterials) tintBot(m, hex)
     },
     setMovementProfile(profile: MovementProfileId): void {
       if (!MOVEMENT_PROFILE_IDS.includes(profile)) {
@@ -875,7 +1223,7 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
         // Between stage trials nothing may be shootable: the target is gone
         // until the controller spawns the next one.
         if (trackingTrial === null) bot.visible = false
-        bot.scale.setScalar(HITBOX_CONFIG.scaleFactor)
+        layoutTarget(botView, targetHalfExtentM(1))
         return
       }
       placeStageTarget(trial)
@@ -910,9 +1258,12 @@ export function mountTrainingViewport(container: HTMLElement): ViewportHandle {
       if (trial.endTMs <= trial.startTMs) throw new RangeError('tracking endTMs must be after startTMs')
       trackingTrial = trial
       triggerHeld = false
-      bot.scale.setScalar(HITBOX_CONFIG.scaleFactor * trial.targetScale)
+      applyTargetShape(botView, trial.targetShape ?? 'sphere')
+      layoutTarget(botView, targetHalfExtentM(trial.targetScale))
       bot.position.set(
-        trackingPositionM(0, trial.speedMps, trial.halfWidthM, trial.motion),
+        trial.fitPath !== undefined
+          ? fitTargetXM(0, trial.fitPath)
+          : trackingPositionM(0, trial.speedMps, trial.halfWidthM, trial.motion),
         0,
         -trial.distanceM
       )
