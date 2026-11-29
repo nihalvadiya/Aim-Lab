@@ -13,6 +13,7 @@
  * for a measurement the audit exists to verify).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import GammaCheck from '../../GammaCheck'
 import { countsFromDeltas, summarizeCpiAudit, type CpiAuditResult } from '../../../../../core/cpi'
 import { expectedTickSeparationCm, pxPerCmFromMonitor, verifyViewportFov, type ViewportFovVerification } from '../../../../../core/display'
 import {
@@ -485,6 +486,7 @@ function DisplayStep({ profile, verification, setVerification, onValid, valid }:
           )}
         </>
       )}
+      <GammaCheck />
       {!valid && <Verdict pass={false}>run the verification above; it passes within 2% of the expected spacing</Verdict>}
     </div>
   )
@@ -583,7 +585,6 @@ export default function Stage0Flow(): React.ReactElement {
 
   return (
     <div className="stage0">
-      <h1>Stage 0 — Hardware and calibration</h1>
       <ol className="stepper">
         {STEP_TITLES.map((title, i) => (
           <li key={title} className={i === step ? 'current' : i < step ? 'done' : ''}>

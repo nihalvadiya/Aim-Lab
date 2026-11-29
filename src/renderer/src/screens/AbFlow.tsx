@@ -22,6 +22,7 @@ import { cmPer360 } from '../../../../core/sensitivity'
 import type { Stage0Completion } from '../../../../core/stage0'
 import { updateBaseSensitivity, type SolverUpdate } from '../../../../core/solver'
 import { STAGES_CONFIG } from '../../../../core/stages'
+import { targetShapeForStage } from '../../../../core/targets'
 import type { ShotEvent } from '../../../../src/rt/hit'
 import type { SolverRunRecord, StageRunIndexEntry, StageRunRecord } from '../../../../src/shared/runRecords'
 import {
@@ -295,7 +296,8 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
         spawnYawDeg: active.spawnYawDeg,
         spawnPitchDeg: active.spawnPitchDeg,
         distanceM: active.spec.distanceM,
-        targetScale: active.spec.targetScale
+        targetScale: active.spec.targetScale,
+        targetShape: targetShapeForStage('stage9')
       }
       viewport.setStageTrial(trial)
       publish()
@@ -378,6 +380,8 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
     const container = containerRef.current
     if (container === null) return null
     const viewport = mountTrainingViewport(container)
+    // The A/B screen has its own trial HUD; raw stats must not give the block away.
+    viewport.setHudVisible(false)
     viewport.setStageTrialHooks({
       onSample: (tMs, yawDeg, pitchDeg) => {
         try {
@@ -548,35 +552,43 @@ export default function AbFlow({ onExit }: { onExit: () => void }): React.ReactE
   if (!started) {
     return (
       <div className="stage-flow">
-        <button type="button" onClick={onExit}>
-          ← Home
-        </button>
-        <h1>Stage 9 — blind A/B sensitivity validation</h1>
-        <p className="status">
-          {AB_CONFIG.blocksPerCondition} blocks of each condition, counterbalanced and blind (B6): you will never see
-          which block is the candidate sensitivity and which is your current one.
-        </p>
-        {note !== null && <p className="status">{note}</p>}
-        {candidate === null ? (
-          <p className="status">
-            No candidate yet: finish Stage 1 with a statistically significant pooled gain (a "candidate ... cm/360"
-            solver result) before Stage 9 can run.
-          </p>
-        ) : (
-          <p className="status">
-            candidate {candidate.update.candidateCm360?.toFixed(2) ?? '—'} cm/360 (sens {candidate.candidateSens}) vs
-            your current sens {candidate.baselineSens}, both at {candidate.dpi} DPI.
-          </p>
-        )}
-        {resume !== null && (
-          <button type="button" onClick={() => void resumeRun()}>
-            Resume Stage 9 ({resume.completedTrials}/{resume.totalTrials} trials)
+        <div className="viewport-bar">
+          <button type="button" onClick={onExit}>
+            ← Home
           </button>
-        )}
-        <button type="button" onClick={() => void startRun()} disabled={candidate === null}>
-          Start Stage 9
-        </button>
-        <div ref={containerRef} className="viewport-slot" />
+          <span className="status">Stage 9 — blind A/B validation</span>
+        </div>
+        <section className="stage-panel stage-page">
+          <p className="stage-eyebrow">Validation</p>
+          <h1>Blind A/B sensitivity</h1>
+          <p className="status">
+            {AB_CONFIG.blocksPerCondition} blocks of each condition, counterbalanced and blind (B6): you will never see
+            which block is the candidate sensitivity and which is your current one.
+          </p>
+          {note !== null && <p className="status">{note}</p>}
+          {candidate === null ? (
+            <p className="status">
+              No candidate yet: finish Stage 1 with a statistically significant pooled gain (a "candidate ... cm/360"
+              solver result) before Stage 9 can run.
+            </p>
+          ) : (
+            <p className="status">
+              candidate {candidate.update.candidateCm360?.toFixed(2) ?? '—'} cm/360 (sens {candidate.candidateSens}) vs
+              your current sens {candidate.baselineSens}, both at {candidate.dpi} DPI.
+            </p>
+          )}
+          <div className="home-actions">
+            {resume !== null && (
+              <button type="button" onClick={() => void resumeRun()}>
+                Resume Stage 9 ({resume.completedTrials}/{resume.totalTrials} trials)
+              </button>
+            )}
+            <button type="button" className="primary" onClick={() => void startRun()} disabled={candidate === null}>
+              Start Stage 9
+            </button>
+          </div>
+          <div ref={containerRef} className="viewport-slot" style={{ height: 280, marginTop: 20 }} />
+        </section>
       </div>
     )
   }

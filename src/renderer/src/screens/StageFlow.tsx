@@ -25,6 +25,7 @@ import { cmPer360 } from '../../../../core/sensitivity'
 import type { Stage0Completion } from '../../../../core/stage0'
 import { STAGES_CONFIG } from '../../../../core/stages'
 import { updateBaseSensitivity, type SolverUpdate } from '../../../../core/solver'
+import { targetShapeForStage } from '../../../../core/targets'
 import type { ShotEvent } from '../../../../src/rt/hit'
 import type { StageRunIndexEntry } from '../../../../src/shared/runRecords'
 import {
@@ -37,11 +38,13 @@ import {
 import type { BlockSummary, ConditionSummary, RunStageId, StageTrialRecord } from '../../../../src/sim/stageRunner'
 import type { ShotResult } from '../../../../src/sim/target'
 import { mountTrainingViewport, type StageTrialView, type ViewportHandle } from '../viewport'
+import { IntervalChart, ScatterChart, biasRow } from '../charts'
+import type { PlotPoint } from '../../../../src/shared/chartData'
 
 type StageChoice = 'stage1' | 'stage2'
 
-/** Inter-trial gap with the target hidden: no click can start a trial for you. */
-const INTER_TRIAL_MS = 600
+/** Short inter-trial gap with the target hidden: no click can start a trial for you. */
+const INTER_TRIAL_MS = 180
 /** UI refresh while a trial runs (progress rail / remaining time). */
 const UI_REFRESH_MS = 500
 
@@ -55,7 +58,8 @@ const STAGE_CHOICES: ReadonlyArray<{ id: StageChoice; label: string; note: strin
   {
     id: 'stage1',
     label: 'Stage 1 — static flick ladder',
-    note: '10°, 20°, 35°, 55°, 80° and 110° targets on both sides; 240 trials in four ~90 s blocks.'
+    // Derived from stages.json so the copy can never drift from the real ladder.
+    note: `${(STAGES_CONFIG.stages[0]?.offsetsDeg ?? []).map((o) => `${o}°`).join(', ')} targets on both sides — inside the central view, never at the screen edge; 240 trials in four ~90 s blocks.`
   },
   {
     id: 'stage2',
@@ -77,6 +81,8 @@ interface StageUi {
   readonly trialIndex: number | null
   readonly remainingMs: number
   readonly block: BlockSummary | null
+  /** Endpoint errors (target radii) of the finished block's trials, for the B10.4 #4 scatter plot. */
+  readonly blockEndpoints: readonly PlotPoint[]
   readonly summary: ConditionSummary | null
 }
 
@@ -89,6 +95,7 @@ const INITIAL_UI: StageUi = {
   trialIndex: null,
   remainingMs: 0,
   block: null,
+  blockEndpoints: [],
   summary: null
 }
 
@@ -209,7 +216,7 @@ function SummaryView({ summary }: { summary: ConditionSummary }): React.ReactEle
   )
 }
 
-function BlockCard({ block, onContinue }: { block: BlockSummary; onContinue: () => void }): React.ReactElement {
+function BlockCard({ block, endpoints, onContinue }: { block: BlockSummary; endpoints: readonly PlotPoint[]; onContinue: () => void }): React.ReactElement {
   // Hit and miss are both counted over VALID trials: exclusions and timeouts
   // are reported separately, so they never masquerade as misses against the
   // hit rate's denominator.
@@ -226,9 +233,13 @@ function BlockCard({ block, onContinue }: { block: BlockSummary; onContinue: () 
       <p className="status">{biasSentence('right', block.bias.right)}</p>
       <p className="status">{biasInterpretation(block.bias)}</p>
       <p className="status">exclusions: {exclusionSentence(block.exclusions)}</p>
-      <button type="button" onClick={onContinue}>
-        Continue (Enter)
-      </button>
+      <IntervalChart title="Left and right flick bias, 95% interval" unit="target radii" rows={[biasRow('Left flicks', block.bias.left), biasRow('Right flicks', block.bias.right)]} />
+      <ScatterChart title="Flick endpoints (target radii)" points={endpoints} />
+      <div className="stage-panel-footer">
+        <button type="button" onClick={onContinue}>
+          Continue (Enter)
+        </button>
+      </div>
     </section>
   )
 }
@@ -241,6 +252,10 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
   const pendingAtRef = useRef<number | null>(null)
   const lastFrameRef = useRef(0)
   const uiTickRef = useRef(0)
+  // Watchdog: how long the session has been "aiming" with no live trial and no
+  // scheduled retry. A thrown beginTrial (bad plan state) must never wedge the
+  // flow, so after this grace window the sequencer simply tries again.
+  const stalledSinceRef = useRef(0)
 
   const [started, setStarted] = useState(false)
   const [choice, setChoice] = useState<StageChoice>('stage1')
@@ -257,6 +272,7 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
     const progress = session.progress()
     const active = session.activeTrial
     const settled = session.phase === 'complete' || session.phase === 'limit'
+    const lastBlock = session.lastBlockSummary()
     setUi({
       phase: session.phase,
       paused: session.isPaused,
@@ -265,7 +281,15 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
       totalTrials: progress.totalTrials,
       trialIndex: active === null ? null : active.spec.index + 1,
       remainingMs: session.sessionRemainingMs,
-      block: session.lastBlockSummary(),
+      block: lastBlock,
+      blockEndpoints:
+        lastBlock === null
+          ? []
+          : session.currentRunner.records.flatMap((r) =>
+              r.spec.blockIndex === lastBlock.blockIndex && r.metrics !== null
+                ? [{ x: r.metrics.endpointErrorRadiiX, y: r.metrics.endpointErrorRadiiY }]
+                : []
+            ),
       // The condition summary runs bootstrap fits; compute it only when the
       // session has ended, never on every trial.
       summary: settled ? session.conditionSummary() : null
@@ -327,7 +351,8 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
         spawnYawDeg: active.spawnYawDeg,
         spawnPitchDeg: active.spawnPitchDeg,
         distanceM: active.spec.distanceM,
-        targetScale: active.spec.targetScale
+        targetScale: active.spec.targetScale,
+        targetShape: targetShapeForStage(active.spec.stageId)
       }
       viewport.setStageTrial(trial)
       publish()
@@ -374,7 +399,15 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
         afterTrial(record)
       } catch {
         // A click arriving at a phase boundary (pause, timeout) is dropped,
-        // never turned into a partial measurement.
+        // never turned into a partial measurement. If a trial is still open,
+        // close it as a timeout so the sequencer always advances instead of
+        // leaving the target on screen forever.
+        try {
+          const record = session.timeout()
+          afterTrial(record)
+        } catch {
+          // No active trial: the frame watchdog recovers the sequence.
+        }
       }
     },
     [afterTrial]
@@ -399,6 +432,18 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
         beginNextTrial(nowMs)
         return
       }
+      const nothingScheduled =
+        session.phase === 'aiming' && session.activeTrial === null && pendingAtRef.current === null
+      if (nothingScheduled) {
+        if (stalledSinceRef.current === 0) stalledSinceRef.current = nowMs
+        else if (nowMs - stalledSinceRef.current >= 750) {
+          stalledSinceRef.current = 0
+          beginNextTrial(nowMs)
+          return
+        }
+      } else {
+        stalledSinceRef.current = 0
+      }
       if (nowMs - uiTickRef.current >= UI_REFRESH_MS) {
         uiTickRef.current = nowMs
         publish()
@@ -414,6 +459,8 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
     const container = containerRef.current
     if (container === null) return null
     const viewport = mountTrainingViewport(container)
+    // Dedicated overlay below; the raw diagnostic panel is for free play.
+    viewport.setHudVisible(false)
     viewport.setStageTrialHooks({
       onSample: (tMs, yawDeg, pitchDeg) => {
         try {
@@ -532,7 +579,8 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
       }
     } catch {
       releaseViewport()
-      setNote('The saved run does not match the current stage configuration and was not resumed.')
+      setNote('The saved run was recorded on an older stage layout and cannot be resumed. Start a fresh session.')
+      setResume(null)
     }
   }
 
@@ -639,7 +687,7 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
           ← Home
         </button>
         <span className="status">
-          {started ? `${stageLabel} — trial ${ui.trialIndex ?? ui.completedTrials + 1} of ${ui.totalTrials}` : 'Not started'}
+          {started ? `${stageLabel} — trial ${ui.trialIndex ?? ui.completedTrials + 1} of ${ui.totalTrials}` : 'Stages 1–2 — flick measurement'}
         </span>
         {started && <span className="status">time left {minutesLeft.toFixed(1)} min</span>}
         <span className="status">
@@ -662,15 +710,67 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
       >
         <div style={{ width: `${progressPct}%` }} />
       </div>
-      <div ref={containerRef} className="viewport-slot stage-viewport" />
+      <div className="stage-stage">
+        <div className="stage-canvas">
+          <div ref={containerRef} className="viewport-slot stage-viewport" />
+          {started && (ui.phase === 'aiming' || ui.phase === 'block-result' || ui.paused) && (
+            <div className="stage-hud" aria-hidden="true">
+              <div className="stage-hud-top">
+                <div className="stage-hud-id">
+                  <span className="stage-hud-dot" />
+                  <span className="stage-hud-mode">{stageLabel}</span>
+                  <span className="stage-hud-sub">{ui.stageId === 'warmup' ? 'Unscored' : 'Measured'}</span>
+                </div>
+                <div className="stage-hud-readout">
+                  <span className="stage-hud-count">
+                    <span className="numeral">{ui.trialIndex ?? ui.completedTrials + 1}</span>
+                    <span className="stage-hud-of">/ {ui.totalTrials}</span>
+                  </span>
+                  <div className="stage-hud-meter">
+                    <i style={{ width: `${progressPct}%` }} />
+                  </div>
+                </div>
+              </div>
+              <div className="stage-hud-bottom">
+                {ui.paused ? (
+                  <span className="stage-hud-hint">Paused — resume to continue</span>
+                ) : ui.phase === 'block-result' ? (
+                  <span className="stage-hud-hint">Block complete — review the result card</span>
+                ) : (
+                  <span className="stage-hud-hint">
+                    <span className="stage-hud-key">Click</span> the target · flick from centre ·{' '}
+                    <kbd>Esc</kbd> pauses
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {!started && (
-        <section className="stage-panel">
-          <h2>Stages 1–2 — flick measurement</h2>
-          <p className="status">
-            A 12-trial warm-up (unscored) comes first in every session. Numbers appear only between ~90-second blocks.
-            Esc pauses and discards the running trial; the same target returns on resume.
+        <section className="stage-panel stage-intro">
+          <p className="stage-eyebrow">Measurement session</p>
+          <h2>Flick measurement</h2>
+          <p className="stage-lead">
+            One click per trial. The target is hiding between trials, and the numbers stay hidden until a block ends —
+            this is a measurement, not a score. Esc pauses and discards the running trial; the same target returns on
+            resume.
           </p>
+          <div className="stage-facts">
+            <div className="stage-fact">
+              <span>Warm-up</span>
+              <strong>12 unscored</strong>
+            </div>
+            <div className="stage-fact">
+              <span>Session</span>
+              <strong>240 trials</strong>
+            </div>
+            <div className="stage-fact">
+              <span>Blocks</span>
+              <strong>4 × ~90 s</strong>
+            </div>
+          </div>
           {STAGE_CHOICES.map((option) => (
             <label key={option.id} className="stage-choice">
               <input
@@ -711,7 +811,7 @@ export default function StageFlow({ onExit }: { onExit: () => void }): React.Rea
       )}
 
       {started && !ui.paused && ui.phase === 'block-result' && ui.block !== null && (
-        <BlockCard block={ui.block} onContinue={acknowledge} />
+        <BlockCard block={ui.block} endpoints={ui.blockEndpoints} onContinue={acknowledge} />
       )}
 
       {started && (ui.phase === 'complete' || ui.phase === 'limit') && (

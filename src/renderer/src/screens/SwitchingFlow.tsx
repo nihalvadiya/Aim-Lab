@@ -7,6 +7,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { StageRunIndexEntry } from '../../../../src/shared/runRecords'
+import { targetShapeForStage } from '../../../../core/targets'
 import {
   SWITCHING_CONFIG,
   SwitchingSession,
@@ -176,7 +177,8 @@ export default function SwitchingFlow({ onExit }: { onExit: () => void }): React
         yawOffsetDeg: target.yawOffsetDeg,
         pitchOffsetDeg: target.pitchOffsetDeg,
         distanceM: target.distanceM,
-        scale: target.scale
+        scale: target.scale,
+        targetShape: targetShapeForStage('stage5')
       }))
       viewport.setCombatTrial({
         targets,
@@ -223,6 +225,8 @@ export default function SwitchingFlow({ onExit }: { onExit: () => void }): React
     const container = containerRef.current
     if (container === null) return null
     const viewport = mountTrainingViewport(container)
+    // The stage shell owns the HUD; the diagnostic stats are for free play.
+    viewport.setHudVisible(false)
     viewport.setCombatTrialHooks({
       onSample: (tMs, yawDeg, pitchDeg) => {
         try {
@@ -433,7 +437,7 @@ export default function SwitchingFlow({ onExit }: { onExit: () => void }): React
         <span className="status">
           {started
             ? `Stage 5 — target switching — trial ${ui.trialIndex ?? ui.completedTrials + 1} of ${ui.totalTrials}`
-            : 'Not started'}
+            : 'Stage 5 — target switching'}
         </span>
         {started && <span className="status">time left {(ui.remainingMs / 60_000).toFixed(1)} min</span>}
         <span className="status">input: {inputMode}</span>
@@ -453,11 +457,36 @@ export default function SwitchingFlow({ onExit }: { onExit: () => void }): React
       >
         <div style={{ width: `${progressPct}%` }} />
       </div>
-      <div ref={containerRef} className="viewport-slot stage-viewport" />
+      <div className="stage-stage">
+        <div className="stage-canvas">
+          <div ref={containerRef} className="viewport-slot stage-viewport" />
+          {started && (ui.phase === 'aiming' || ui.phase === 'block-result' || ui.paused) && (
+            <div className="stage-hud" aria-hidden="true">
+              <div className="stage-hud-top">
+                <span className="stage-hud-mode">Stage 5 — target switching</span>
+                <span className="stage-hud-count">
+                  <span className="numeral">{ui.trialIndex ?? ui.completedTrials + 1}</span>
+                  <span className="stage-hud-of">/ {ui.totalTrials}</span>
+                </span>
+              </div>
+              <div className="stage-hud-bottom">
+                <span className="stage-hud-hint">
+                  {ui.paused
+                    ? 'Paused — resume to continue'
+                    : ui.phase === 'block-result'
+                      ? 'Block complete — review the result card'
+                      : 'Flick–settle–click the lit bot · Esc pauses'}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {!started && (
-        <section className="stage-panel">
-          <h2>Stage 5 — target switching</h2>
+        <section className="stage-panel stage-intro">
+          <p className="stage-eyebrow">Switching session</p>
+          <h2>Target switching</h2>
           <p className="status">
             Three bots at spread angles, one highlighted. Flick–settle–click the active bot; the next one activates
             immediately, so every kill is a re-flick. {SWITCHING_CONFIG.stage.scoredTrials} scored trials plus one

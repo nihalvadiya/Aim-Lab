@@ -8,6 +8,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { StageRunIndexEntry } from '../../../../src/shared/runRecords'
+import { targetShapeForStage } from '../../../../core/targets'
 import {
   PeekSession,
   configForPeekStage,
@@ -250,6 +251,7 @@ export default function PeekFlow({ stage, onExit }: { stage: PeekStageId; onExit
         pitchOffsetDeg: active.spec.targetPitchOffsetDeg,
         distanceM: active.spec.distanceM,
         scale: active.spec.targetScale,
+        targetShape: targetShapeForStage(stage),
         appearDelayMs: active.spec.peekDelayMs
       }
       viewport.setCombatTrial({
@@ -303,6 +305,8 @@ export default function PeekFlow({ stage, onExit }: { stage: PeekStageId; onExit
     const container = containerRef.current
     if (container === null) return null
     const viewport = mountTrainingViewport(container)
+    // The stage shell owns the HUD; the diagnostic stats are for free play.
+    viewport.setHudVisible(false)
     viewport.setCombatTrialHooks({
       onSample: (tMs, yawDeg, pitchDeg) => {
         try {
@@ -528,7 +532,7 @@ export default function PeekFlow({ stage, onExit }: { stage: PeekStageId; onExit
         <span className="status">
           {started
             ? `${title} — ${ui.condition} — trial ${ui.trialIndex ?? ui.completedTrials + 1} of ${ui.totalTrials}`
-            : 'Not started'}
+            : title}
         </span>
         {started && <span className="status">time left {(ui.remainingMs / 60_000).toFixed(1)} min</span>}
         <span className="status">input: {inputMode}</span>
@@ -548,10 +552,39 @@ export default function PeekFlow({ stage, onExit }: { stage: PeekStageId; onExit
       >
         <div style={{ width: `${progressPct}%` }} />
       </div>
-      <div ref={containerRef} className="viewport-slot stage-viewport" />
+      <div className="stage-stage">
+        <div className="stage-canvas">
+          <div ref={containerRef} className="viewport-slot stage-viewport" />
+          {started && (ui.phase === 'aiming' || ui.phase === 'block-result' || ui.paused) && (
+            <div className="stage-hud" aria-hidden="true">
+              <div className="stage-hud-top">
+                <span className="stage-hud-mode">
+                  {title}
+                  {ui.condition === '' ? '' : ` · ${ui.condition}`}
+                </span>
+                <span className="stage-hud-count">
+                  <span className="numeral">{ui.trialIndex ?? ui.completedTrials + 1}</span>
+                  <span className="stage-hud-of">/ {ui.totalTrials}</span>
+                </span>
+              </div>
+              <div className="stage-hud-bottom">
+                <span className="stage-hud-hint">
+                  {ui.paused
+                    ? 'Paused — resume to continue'
+                    : ui.phase === 'block-result'                        ? 'Block complete — review the result card'
+                      : stage === 'stage7'
+                        ? 'Hold right mouse to scope · wait for ready · fire · Esc pauses'
+                        : 'Wait for the peek · stop, then shoot · Esc pauses'}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {!started && (
-        <section className="stage-panel">
+        <section className="stage-panel stage-intro">
+          <p className="stage-eyebrow">Peek session</p>
           <h2>{title}</h2>
           <p className="status">
             One bot peeks at head height after a {config.stage.peekDelayMinMs === config.stage.peekDelayMaxMs

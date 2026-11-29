@@ -3,12 +3,13 @@
  *
  * Thin UI over `TrackingSession`: the controller owns window timing, capture,
  * trigger intervals and metrics; the viewport only moves the bot along the
- * pure triangle path and feeds raw samples/trigger transitions. This screen
+ * pure strafe path and feeds raw samples/trigger transitions. This screen
  * sequences windows, pauses, block cards and the summary. The full design
  * pass (analysis charts, replay scrubber) remains the UI milestone (M11).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { TrackingMetricsConfig } from '../../../../core/tracking'
+import { targetShapeForStage } from '../../../../core/targets'
 import type { StageRunIndexEntry } from '../../../../src/shared/runRecords'
 import {
   STRAFE_STOP_CONFIG,
@@ -235,6 +236,7 @@ export default function TrackingFlow({
         motion: active.spec.motion,
         targetScale: active.spec.targetScale,
         targetPitchDeg: active.spec.targetPitchDeg,
+        targetShape: targetShapeForStage(active.spec.stageId),
         startTMs: active.startTMs,
         endTMs: active.endTMs
       }
@@ -295,6 +297,8 @@ export default function TrackingFlow({
     const container = containerRef.current
     if (container === null) return null
     const viewport = mountTrainingViewport(container)
+    // The stage shell owns the HUD; the diagnostic stats are for free play.
+    viewport.setHudVisible(false)
     viewport.setTrackingTrialHooks({
       onSample: (tMs, yawDeg, pitchDeg) => {
         try {
@@ -507,7 +511,7 @@ export default function TrackingFlow({
           ← Home
         </button>
         <span className="status">
-          {started ? `${stageLabel} — window ${ui.windowIndex ?? ui.completedTrials + 1} of ${ui.totalTrials}` : 'Not started'}
+          {started ? `${stageLabel} — window ${ui.windowIndex ?? ui.completedTrials + 1} of ${ui.totalTrials}` : stageName}
         </span>
         {started && <span className="status">time left {(ui.remainingMs / 60_000).toFixed(1)} min</span>}
         <span className="status">input: {inputMode}</span>
@@ -527,10 +531,35 @@ export default function TrackingFlow({
       >
         <div style={{ width: `${progressPct}%` }} />
       </div>
-      <div ref={containerRef} className="viewport-slot stage-viewport" />
+      <div className="stage-stage">
+        <div className="stage-canvas">
+          <div ref={containerRef} className="viewport-slot stage-viewport" />
+          {started && (ui.phase === 'tracking' || ui.phase === 'block-result' || ui.paused) && (
+            <div className="stage-hud" aria-hidden="true">
+              <div className="stage-hud-top">
+                <span className="stage-hud-mode">{stageLabel}</span>
+                <span className="stage-hud-count">
+                  <span className="numeral">{ui.windowIndex ?? ui.completedTrials + 1}</span>
+                  <span className="stage-hud-of">/ {ui.totalTrials}</span>
+                </span>
+              </div>
+              <div className="stage-hud-bottom">
+                <span className="stage-hud-hint">
+                  {ui.paused
+                    ? 'Paused — resume to continue'
+                    : ui.phase === 'block-result'
+                      ? 'Block complete — review the result card'
+                      : 'Hold fire · track through the reversal · Esc pauses'}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {!started && (
-        <section className="stage-panel">
+        <section className="stage-panel stage-intro">
+          <p className="stage-eyebrow">Tracking session</p>
           <h2>{stageName}</h2>
           <p className="status">
             {windows} fixed windows: one unscored warm-up, then every combination of {stageConfig.stage.speedsMps.length}{' '}
@@ -540,8 +569,8 @@ export default function TrackingFlow({
           </p>
           <p className="status">
             {stage === 'stage4'
-              ? `The target runs to each bound, brakes to a full stop in ${stageConfig.stage.motion?.kind === 'strafe-stop' ? stageConfig.stage.motion.stopMs : 0} ms, holds for ${stageConfig.stage.motion?.kind === 'strafe-stop' ? stageConfig.stage.motion.holdMs : 0} ms, then reverses. Track through the stop: reversal handling and lag are the scored signals.`
-              : 'The target strafes at constant speed between the bounds and reverses instantly.'}
+              ? `The target runs to each bound, brakes to a full stop in ${stageConfig.stage.motion?.kind === 'strafe-stop' ? stageConfig.stage.motion.stopMs : 0} ms, holds for ${stageConfig.stage.motion?.kind === 'strafe-stop' ? stageConfig.stage.motion.holdMs : 0} ms, then pulls away the other way. Track through the stop: reversal handling and lag are the scored signals.`
+              : 'The target strafes at constant speed between the bounds and turns around like a real player — a short brake, then a pull-away the other way.'}
           </p>
           <p className="status">
             Numbers appear only between blocks. Esc pauses and discards the running window; the same window returns on
