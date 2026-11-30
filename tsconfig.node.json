@@ -23,6 +23,7 @@
     "electron.vite.config.ts",
     "vitest.config.ts",
     "core/**/*",
+    "src/analyst/**/*",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",

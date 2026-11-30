@@ -20,5 +20,5 @@
     "esModuleInterop": true,
     "useDefineForClassFields": true
   },
-  "include": ["src/renderer/src/**/*", "src/renderer/src/**/*.tsx", "src/shared/**/*", "core/**/*", "src/input/**/*", "src/render/**/*", "src/rt/**/*", "src/sim/**/*"]
+  "include": ["src/renderer/src/**/*", "src/renderer/src/**/*.tsx", "src/shared/**/*", "src/analyst/**/*", "core/**/*", "src/input/**/*", "src/render/**/*", "src/rt/**/*", "src/sim/**/*"]
 }

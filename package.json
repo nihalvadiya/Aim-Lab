@@ -14,12 +14,18 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "eslint .",
+    "pretest": "node scripts/check-test-shell.cjs",
     "test": "vitest run",
+    "pretest:coverage": "node scripts/check-test-shell.cjs",
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.9.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "better-sqlite3": "13.2.0",
+    "motion": "^12.43.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"
